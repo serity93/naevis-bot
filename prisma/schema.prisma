@@ -147,8 +147,14 @@ model AutoRole {
 // Every calendar date below is @db.Date rather than a timestamp: a birthday or
 // debut is a day, not an instant, and a timestamp would let a time zone shift
 // it by one. Rules Prisma can't express — end dates not before start dates, a
-// group or company not being its own parent — are CHECK constraints in the
-// migration that creates these tables.
+// group or company not being its own parent, the slug format — are CHECK
+// constraints in the migration that creates these tables.
+//
+// Idols and groups each carry a slug: a stable, human-readable key such as
+// "stellar-nova" that the import script (and later, commands) can refer to.
+// Names can't do that job — they repeat across people and acts, and they
+// change. Treat a slug as permanent once set; lowercase letters, digits and
+// single hyphens only.
 // ---------------------------------------------------------------------------
 
 enum Gender {
@@ -186,6 +192,7 @@ model Company {
 // through aliases as well as the name anyway.
 model Group {
   id          String    @id @default(cuid())
+  slug        String    @unique
   name        String
   nativeName  String?
   debutDate   DateTime? @db.Date // null while pre-debut, or unknown
@@ -222,7 +229,8 @@ model GroupCompany {
 }
 
 model Idol {
-  id String @id @default(cuid())
+  id   String @id @default(cuid())
+  slug String @unique
 
   // The name fans know them by. Required so there's always something to show:
   // someone who performs under their real name has it repeated here.

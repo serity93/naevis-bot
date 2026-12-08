@@ -22,6 +22,7 @@ CREATE TABLE "Company" (
 -- CreateTable
 CREATE TABLE "Group" (
     "id" TEXT NOT NULL,
+    "slug" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "nativeName" TEXT,
     "debutDate" DATE,
@@ -45,6 +46,7 @@ CREATE TABLE "GroupCompany" (
 -- CreateTable
 CREATE TABLE "Idol" (
     "id" TEXT NOT NULL,
+    "slug" TEXT NOT NULL,
     "stageName" TEXT NOT NULL,
     "nativeStageName" TEXT,
     "familyName" TEXT,
@@ -123,6 +125,9 @@ CREATE UNIQUE INDEX "Company_name_key" ON "Company"("name");
 CREATE INDEX "Company_parentCompanyId_idx" ON "Company"("parentCompanyId");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "Group_slug_key" ON "Group"("slug");
+
+-- CreateIndex
 CREATE INDEX "Group_name_idx" ON "Group"("name");
 
 -- CreateIndex
@@ -133,6 +138,9 @@ CREATE INDEX "GroupCompany_groupId_idx" ON "GroupCompany"("groupId");
 
 -- CreateIndex
 CREATE INDEX "GroupCompany_companyId_idx" ON "GroupCompany"("companyId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Idol_slug_key" ON "Idol"("slug");
 
 -- CreateIndex
 CREATE INDEX "Idol_stageName_idx" ON "Idol"("stageName");
@@ -216,6 +224,12 @@ ALTER TABLE "Group" ADD CONSTRAINT "Group_not_own_parent_check" CHECK ("parentGr
 
 -- AddCheckConstraint
 ALTER TABLE "Group" ADD CONSTRAINT "Group_dates_check" CHECK ("disbandDate" >= "debutDate");
+
+-- AddCheckConstraint
+ALTER TABLE "Group" ADD CONSTRAINT "Group_slug_format_check" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+
+-- AddCheckConstraint
+ALTER TABLE "Idol" ADD CONSTRAINT "Idol_slug_format_check" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
 
 -- AddCheckConstraint
 ALTER TABLE "GroupCompany" ADD CONSTRAINT "GroupCompany_dates_check" CHECK ("endDate" >= "startDate");

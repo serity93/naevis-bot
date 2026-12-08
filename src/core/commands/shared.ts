@@ -79,6 +79,21 @@ export const idolCommand: SharedCommand = {
   },
 };
 
+export const idolcrushCommand: SharedCommand = {
+  name: "idolcrush",
+  description: "Find out how big your crush is on a random idol.",
+  async run(ctx) {
+    const pull = await pullRandomIdol();
+    if (!pull) {
+      await ctx.reply("There are no idols to crush on yet.");
+      return;
+    }
+    // 0 to 100 inclusive, each equally likely.
+    const percent = Math.floor(Math.random() * 101);
+    await ctx.reply(`${ctx.authorName} has a ${percent}% crush on ${formatPull(pull)}!`);
+  },
+};
+
 export const sharedCommands: SharedCommand[] = [
   pingCommand,
   uptimeCommand,
@@ -86,4 +101,5 @@ export const sharedCommands: SharedCommand[] = [
   naevisbotCommand,
   forgetCommand,
   idolCommand,
+  idolcrushCommand,
 ];

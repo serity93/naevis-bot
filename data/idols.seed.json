@@ -268,6 +268,10 @@
     {
       "name": "Lil Fantasy",
       "notes": "CHECK: Chaeyoung's own label, reported August 2026"
+    },
+    {
+      "name": "CTDENM",
+      "notes": "CHECK: Korean name"
     }
   ],
   "idols": [
@@ -3423,12 +3427,13 @@
       "birthCountry": "KR",
       "gender": "FEMALE",
       "nationalities": ["KR"],
-      "notes": "CHECK: birth city"
+      "notes": "CHECK: birth city",
+      "aliases": ["Gowon"]
     },
     {
       "slug": "olivia-hye-2001",
-      "stageName": "Olivia Hye",
-      "nativeStageName": "올리비아 혜",
+      "stageName": "Hyeju",
+      "nativeStageName": "혜주",
       "familyName": "Son",
       "givenName": "Hye-joo",
       "nativeFamilyName": "손",
@@ -3437,7 +3442,8 @@
       "birthCountry": "KR",
       "gender": "FEMALE",
       "nationalities": ["KR"],
-      "notes": "CHECK: birth city"
+      "notes": "Stage name changed from Olivia Hye to Hyeju with Loossemble in 2023; the slug keeps the old name. CHECK: birth city",
+      "aliases": ["Olivia Hye"]
     },
     {
       "slug": "jiu-1994",
@@ -6057,13 +6063,18 @@
       "debutDate": "2017-09-21",
       "parent": "loona",
       "aliases": ["LOONA/ODD EYE CIRCLE", "OEC"],
-      "notes": "SCHEMA: re-formed under Modhaus in 2023 (Kim Lip, Jinsoul, Choerry, the same three members); not recorded separately",
+      "notes": "Re-formed under Modhaus with EP 'Version Up' in July 2023 and now promoted alongside ARTMS; LOONA stays its parent, since an act has one parent",
       "companies": [
         {
           "company": "Blockberry Creative",
           "startDate": "2017-09-21",
           "endDate": "2023-06-30",
-          "notes": "CHECK: end date. The 2023 Modhaus re-formation isn't recorded"
+          "notes": "CHECK: end date"
+        },
+        {
+          "company": "Modhaus",
+          "startDate": "2023-07-12",
+          "notes": "CHECK: start date ('Version Up' release)"
         }
       ],
       "members": [
@@ -6113,6 +6124,82 @@
         {
           "idol": "olivia-hye-2001",
           "joinDate": "2018-05-30"
+        }
+      ]
+    },
+    {
+      "slug": "artms",
+      "kind": "GROUP",
+      "name": "ARTMS",
+      "nativeName": "아르테미스",
+      "debutDate": "2024-05-31",
+      "aliases": ["Artemis"],
+      "notes": "Five former LOONA members. Debuted with the album 'DALL'; pre-debut releases ran through 2023–2024",
+      "companies": [
+        {
+          "company": "Modhaus",
+          "startDate": "2024-05-31",
+          "notes": "Heejin, Kim Lip, Jinsoul and Choerry signed 2023-03-17 and Haseul 2023-06-20; recorded from debut"
+        }
+      ],
+      "members": [
+        {
+          "idol": "heejin-2000",
+          "joinDate": "2024-05-31"
+        },
+        {
+          "idol": "haseul-1997",
+          "joinDate": "2024-05-31",
+          "notes": "SCHEMA: paused group activities in 2026 for shoulder surgery; still a member"
+        },
+        {
+          "idol": "kim-lip-1999",
+          "joinDate": "2024-05-31"
+        },
+        {
+          "idol": "jinsoul-1997",
+          "joinDate": "2024-05-31"
+        },
+        {
+          "idol": "choerry-2001",
+          "joinDate": "2024-05-31"
+        }
+      ]
+    },
+    {
+      "slug": "loossemble",
+      "kind": "GROUP",
+      "name": "Loossemble",
+      "nativeName": "루셈블",
+      "debutDate": "2023-09-15",
+      "notes": "Five former LOONA members. CHECK: inactive since the CTDENM contract ended on 2024-11-29; no disbandment announced. SCHEMA: members have since signed with agencies individually (e.g. Yeojin with MUMW, 2026-01-26), which there's no table for",
+      "companies": [
+        {
+          "company": "CTDENM",
+          "startDate": "2023-09-15",
+          "endDate": "2024-11-29"
+        }
+      ],
+      "members": [
+        {
+          "idol": "hyunjin-2000",
+          "joinDate": "2023-09-15"
+        },
+        {
+          "idol": "yeojin-2002",
+          "joinDate": "2023-09-15"
+        },
+        {
+          "idol": "vivi-1996",
+          "joinDate": "2023-09-15"
+        },
+        {
+          "idol": "gowon-2000",
+          "joinDate": "2023-09-15"
+        },
+        {
+          "idol": "olivia-hye-2001",
+          "joinDate": "2023-09-15"
         }
       ]
     },
@@ -7657,19 +7744,38 @@
       "kind": "SOLO",
       "name": "HEEJIN",
       "nativeName": "희진",
-      "debutDate": "2024-10-31",
-      "notes": "CHECK: debut date and label (EP 'K'); other LOONA members' solo work (e.g. Haseul, Kim Lip) not recorded",
+      "debutDate": "2023-10-31",
+      "notes": "Debuted with EP 'K'. Her 2016 pre-debut LOONA solo single isn't counted",
       "companies": [
         {
           "company": "Modhaus",
-          "startDate": "2024-10-31",
-          "notes": "CHECK: label"
+          "startDate": "2023-10-31"
         }
       ],
       "members": [
         {
           "idol": "heejin-2000",
-          "joinDate": "2024-10-31"
+          "joinDate": "2023-10-31"
+        }
+      ]
+    },
+    {
+      "slug": "haseul-solo",
+      "kind": "SOLO",
+      "name": "HASEUL",
+      "nativeName": "하슬",
+      "debutDate": "2025-09-08",
+      "notes": "CHECK: debut date: digital single 'Afterglow' on September 8, year inferred as 2025. Her 2017 pre-debut LOONA solo single isn't counted",
+      "companies": [
+        {
+          "company": "Modhaus",
+          "startDate": "2025-09-08"
+        }
+      ],
+      "members": [
+        {
+          "idol": "haseul-1997",
+          "joinDate": "2025-09-08"
         }
       ]
     },

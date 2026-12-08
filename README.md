@@ -123,8 +123,11 @@ Not built yet, on purpose:
 
 - **Moderation** — will be added once the specific rules/behavior are
   decided (warn/timeout/ban flows, word filtering, etc).
-- **The idol gacha game** — groups/idols/images database, rolling, and
-  community submissions.
+- **The idol gacha game** — images, rolling, and community submissions. The
+  reference data it builds on is in the schema already: idols (with
+  nationalities and aliases), groups (with sub-units, aliases and company
+  history), and group memberships with positions. `Country` and `Position`
+  are seeded by the migration; nothing reads or writes the rest yet.
 
 ## Project layout
 

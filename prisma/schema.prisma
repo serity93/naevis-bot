@@ -140,3 +140,186 @@ model AutoRole {
   updatedById String // Discord user id of the admin who last set it
   updatedAt   DateTime @updatedAt
 }
+
+// ---------------------------------------------------------------------------
+// Idols, groups and who was in what. Reference data for the idol gacha game.
+//
+// Every calendar date below is @db.Date rather than a timestamp: a birthday or
+// debut is a day, not an instant, and a timestamp would let a time zone shift
+// it by one. Rules Prisma can't express — end dates not before start dates, a
+// group or company not being its own parent — are CHECK constraints in the
+// migration that creates these tables.
+// ---------------------------------------------------------------------------
+
+enum Gender {
+  FEMALE
+  MALE
+  NONBINARY
+}
+
+// ISO 3166-1. Keyed on the alpha-2 code so seed rows are plain SQL and the
+// codes read naturally in queries. Seeded in full by the migration.
+model Country {
+  code String @id // alpha-2, e.g. "KR"
+  name String
+
+  nationals IdolNationality[]
+  births    Idol[] // idols born here
+}
+
+model Company {
+  id         String  @id @default(cuid())
+  name       String  @unique
+  nativeName String?
+
+  // A label inside a larger company — e.g. a sub-label under its conglomerate.
+  parentCompanyId String?
+  parentCompany   Company?  @relation("CompanyParent", fields: [parentCompanyId], references: [id])
+  subsidiaries    Company[] @relation("CompanyParent")
+
+  groups GroupCompany[]
+
+  @@index([parentCompanyId])
+}
+
+// Names aren't unique: unrelated acts have shared a name, and lookups go
+// through aliases as well as the name anyway.
+model Group {
+  id          String    @id @default(cuid())
+  name        String
+  nativeName  String?
+  debutDate   DateTime? @db.Date // null while pre-debut, or unknown
+  disbandDate DateTime? @db.Date // null while active
+
+  // A sub-unit is a group whose parent is the main group. Its members are
+  // recorded in both, so "members of X" never has to walk the hierarchy.
+  parentGroupId String?
+  parentGroup   Group?  @relation("GroupParent", fields: [parentGroupId], references: [id])
+  subUnits      Group[] @relation("GroupParent")
+
+  companies   GroupCompany[]
+  memberships GroupMembership[]
+  aliases     GroupAlias[]
+
+  @@index([name])
+  @@index([parentGroupId])
+}
+
+// Which company a group was with, and when. Groups move agencies, so this is
+// history rather than a column on Group. The current company is the row whose
+// endDate is null; that there is at most one is up to the code writing it.
+model GroupCompany {
+  id        String    @id @default(cuid())
+  groupId   String
+  group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  companyId String
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  startDate DateTime? @db.Date
+  endDate   DateTime? @db.Date // null = current
+
+  @@index([groupId])
+  @@index([companyId])
+}
+
+model Idol {
+  id String @id @default(cuid())
+
+  // The name fans know them by. Required so there's always something to show:
+  // someone who performs under their real name has it repeated here.
+  stageName       String
+  nativeStageName String?
+
+  familyName       String? // null for mononyms, or unknown
+  givenName        String
+  nativeFamilyName String? // Hangul or other native script
+  nativeGivenName  String?
+
+  birthDate        DateTime? @db.Date
+  birthCity        String? // free text; a city lookup isn't worth the upkeep
+  birthCountryCode String?
+  birthCountry     Country?  @relation(fields: [birthCountryCode], references: [code], onDelete: Restrict)
+
+  gender Gender
+
+  nationalities IdolNationality[]
+  memberships   GroupMembership[]
+  aliases       IdolAlias[]
+
+  @@index([stageName])
+}
+
+// Many-to-many because dual nationality is common.
+model IdolNationality {
+  idolId      String
+  idol        Idol    @relation(fields: [idolId], references: [id], onDelete: Cascade)
+  countryCode String
+  country     Country @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+
+  @@id([idolId, countryCode])
+  @@index([countryCode])
+}
+
+// One stint in one group. Keyed on its own id rather than (idol, group) so an
+// idol who leaves and later rejoins gets a second row.
+model GroupMembership {
+  id        String    @id @default(cuid())
+  idolId    String
+  idol      Idol      @relation(fields: [idolId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  joinDate  DateTime? @db.Date // founding members use the debut date; null = unknown
+  leaveDate DateTime? @db.Date // null = current member
+
+  positions MembershipPosition[]
+
+  @@unique([idolId, groupId, joinDate])
+  @@index([groupId])
+}
+
+// Leader, main vocal, etc. A table rather than an enum so adding one doesn't
+// need a schema change. Seeded by the migration. Maknae isn't here: it follows
+// from the members' birthdays.
+model Position {
+  code      String @id // e.g. "LEADER"
+  name      String
+  sortOrder Int
+
+  holders MembershipPosition[]
+}
+
+// Positions change during a membership (a leader handing over, say), so each
+// carries its own dates within it.
+model MembershipPosition {
+  id           String          @id @default(cuid())
+  membershipId String
+  membership   GroupMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  positionCode String
+  position     Position        @relation(fields: [positionCode], references: [code], onDelete: Restrict)
+  startDate    DateTime?       @db.Date // null = from the start of the membership
+  endDate      DateTime?       @db.Date // null = until the end of it
+
+  @@index([membershipId])
+  @@index([positionCode])
+}
+
+// Other names an idol or group is searched by: romanization variants, former
+// stage names, nicknames and abbreviations.
+model IdolAlias {
+  id     String @id @default(cuid())
+  idolId String
+  idol   Idol   @relation(fields: [idolId], references: [id], onDelete: Cascade)
+  alias  String
+
+  @@unique([idolId, alias])
+  @@index([alias])
+}
+
+model GroupAlias {
+  id      String @id @default(cuid())
+  groupId String
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  alias   String
+
+  @@unique([groupId, alias])
+  @@index([alias])
+}

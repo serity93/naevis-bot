@@ -125,11 +125,13 @@ Not built yet, on purpose:
   decided (warn/timeout/ban flows, word filtering, etc).
 - **The idol gacha game** — images, rolling, and community submissions. The
   reference data it builds on is in the schema already: idols (with
-  nationalities and aliases), groups (with sub-units, aliases and company
-  history), and group memberships with positions. `Country` and `Position`
-  are seeded by the migration, and the rest is loaded with an import script —
-  see [Importing idol data](#6-importing-idol-data). The bot itself doesn't
-  read any of it yet.
+  nationalities and aliases), acts (with aliases and company history), and
+  act memberships with positions. An act is a group, a sub-unit (a group with
+  a parent), or one idol's solo career (`kind: SOLO`, one member), so an idol
+  who goes solo while still in their group is a member of both. `Country` and
+  `Position` are seeded by the migration, and the rest is loaded with an
+  import script — see [Importing idol data](#6-importing-idol-data). The bot
+  itself doesn't read any of it yet.
 
 ## Project layout
 
@@ -147,7 +149,7 @@ scripts/
   twitch-auth.ts               one-time OAuth flow to authorize the bot's Twitch account
   register-discord-commands.ts registers/updates Discord slash commands
   ai-smoke.ts                  exercises the AI layer without Discord or Twitch
-  import-idols.ts              loads idols, groups and companies from a JSON file
+  import-idols.ts              loads idols, acts and companies from a JSON file
 data/
   idols.example.json           sample import file (fictional idols)
 prisma/
@@ -287,33 +289,39 @@ change.
 
 ### 6. Importing idol data
 
-Idols, groups and companies are loaded from a JSON file.
+Idols, acts and companies are loaded from a JSON file.
 [`data/idols.example.json`](data/idols.example.json) shows the format with
 fictional idols: a company with a parent, a group that changed agencies, a
-member who left, a leader handover, and a sub-unit.
+member who left, a leader handover, a sub-unit, a member with a solo career
+alongside the group, and a former member who went solo.
 
 ```bash
 npm run idols:import -- data/idols.json --dry-run   # validate and show what would change
 npm run idols:import -- data/idols.json
 ```
 
-- **Slugs are the identity.** Every idol and group needs a `slug` — lowercase
+- **Acts.** Everything under `acts` is a group unless it says
+  `"kind": "SOLO"`. A solo act has one member (the same idol may appear twice
+  if their solo career paused and resumed), no positions, and no parent.
+  Solo work by someone still in a group is a solo act they belong to
+  alongside the group; it doesn't change their group membership.
+- **Slugs are the identity.** Every idol and act needs a `slug` — lowercase
   letters, digits and hyphens, e.g. `nova-2001` — and re-importing a slug
   updates that record instead of adding a second one. Names can't do this:
   they repeat and they change. Stage name plus birth year makes a good idol
   slug. Treat a slug as permanent once imported. Companies are matched by
   name.
-- **Re-running is safe.** An idol, group or company in the file replaces
+- **Re-running is safe.** An idol, act or company in the file replaces
   what's stored for it, and an optional field left out is cleared. Lists are
   different: leave out `aliases`, `nationalities`, `companies`, `members` or
   `positions` and the stored list is left alone; include one, even `[]`, and
   the stored list is made to match it — which removes memberships that aren't
   listed. Anything not in the file is never touched, so files can be split up
-  however is convenient. A group's members can refer to idols imported by an
+  however is convenient. An act's members can refer to idols imported by an
   earlier file.
 - **All or nothing.** The file is checked first (dates, codes, references,
-  duplicates, at most one current company per group) and every problem is
-  listed at once; then it's written in a single transaction.
+  duplicates, at most one current company per act, the solo rules) and every
+  problem is listed at once; then it's written in a single transaction.
 - Countries are ISO codes (`KR`, `US`, `JP`); positions are the codes in the
   `Position` table (`LEADER`, `MAIN_VOCAL`, `MAIN_RAPPER`, `MAIN_DANCER`, …).
 - A sub-unit's members should also be listed in the main group; the import

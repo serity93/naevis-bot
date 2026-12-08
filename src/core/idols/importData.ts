@@ -1,8 +1,9 @@
-// Bulk import of idols, groups and companies from a JSON document — the shape
-// is `importFileSchema` below, and data/idols.example.json shows one in full.
+// Bulk import of idols, acts and companies from a JSON document — the shape is
+// `importFileSchema` below, and data/idols.example.json shows one in full. An
+// act is a group, a sub-unit, or one idol's solo career (kind SOLO).
 //
-// Safe to re-run. Idols and groups are matched on slug, companies on name:
-// a match is updated, anything else is created. Each one listed in the file
+// Safe to re-run. Idols and acts are matched on slug, companies on name: a
+// match is updated, anything else is created. Each one listed in the file
 // replaces what's stored for it — an optional field left out is cleared. Lists
 // on it (aliases, nationalities, companies, members, positions) are the
 // exception: leave one out and the stored list is untouched; give one, even
@@ -11,7 +12,7 @@
 //
 // The whole import is one transaction, so a failure part-way writes nothing.
 
-import { Gender, type Prisma, type PrismaClient } from "@prisma/client";
+import { ActKind, Gender, type Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 
 type Tx = Prisma.TransactionClient;
@@ -89,7 +90,7 @@ const memberSchema = z
     path: ["leaveDate"],
   });
 
-const groupCompanySchema = z
+const actCompanySchema = z
   .object({ company: text, startDate: optionalDate, endDate: optionalDate })
   .strict()
   .refine((c) => inOrder(c.startDate, c.endDate), {
@@ -97,27 +98,28 @@ const groupCompanySchema = z
     path: ["endDate"],
   });
 
-const groupSchema = z
+const actSchema = z
   .object({
     slug,
+    kind: z.nativeEnum(ActKind).default(ActKind.GROUP),
     name: text,
     nativeName: optionalText,
     debutDate: optionalDate,
     disbandDate: optionalDate,
     parent: slug.nullish(), // the main group's slug, for a sub-unit
     aliases: z.array(text).optional(),
-    companies: z.array(groupCompanySchema).optional(),
+    companies: z.array(actCompanySchema).optional(),
     members: z.array(memberSchema).optional(),
   })
   .strict()
-  .superRefine((g, ctx) => {
-    if (!inOrder(g.debutDate, g.disbandDate)) {
+  .superRefine((a, ctx) => {
+    if (!inOrder(a.debutDate, a.disbandDate)) {
       ctx.addIssue({ code: "custom", message: "disbandDate is before debutDate", path: ["disbandDate"] });
     }
-    if (g.parent === g.slug) {
-      ctx.addIssue({ code: "custom", message: "a group can't be its own parent", path: ["parent"] });
+    if (a.parent === a.slug) {
+      ctx.addIssue({ code: "custom", message: "an act can't be its own parent", path: ["parent"] });
     }
-    if (g.companies && g.companies.filter((c) => c.endDate == null).length > 1) {
+    if (a.companies && a.companies.filter((c) => c.endDate == null).length > 1) {
       ctx.addIssue({
         code: "custom",
         message: "more than one current company (only one entry may have no endDate)",
@@ -125,7 +127,7 @@ const groupSchema = z
       });
     }
     const seen = new Set<string>();
-    g.members?.forEach((m, i) => {
+    a.members?.forEach((m, i) => {
       const key = `${m.idol}@${m.joinDate ?? ""}`;
       if (seen.has(key)) {
         ctx.addIssue({
@@ -136,19 +138,43 @@ const groupSchema = z
       }
       seen.add(key);
     });
+
+    if (a.kind === ActKind.SOLO) {
+      if (a.parent) {
+        ctx.addIssue({
+          code: "custom",
+          message: "a solo act can't have a parent — a solo career isn't a sub-unit",
+          path: ["parent"],
+        });
+      }
+      // The same idol may appear more than once (a solo career that paused and
+      // resumed); a second person may not.
+      if (a.members && new Set(a.members.map((m) => m.idol)).size > 1) {
+        ctx.addIssue({ code: "custom", message: "a solo act has only one member", path: ["members"] });
+      }
+      a.members?.forEach((m, i) => {
+        if (m.positions?.length) {
+          ctx.addIssue({
+            code: "custom",
+            message: "solo acts don't have positions",
+            path: ["members", i, "positions"],
+          });
+        }
+      });
+    }
   });
 
 export const importFileSchema = z
   .object({
     companies: z.array(companySchema).default([]),
     idols: z.array(idolSchema).default([]),
-    groups: z.array(groupSchema).default([]),
+    acts: z.array(actSchema).default([]),
   })
   .strict()
   .superRefine((file, ctx) => {
     flagDuplicates(file.companies, (c) => c.name, "companies", "name", ctx);
     flagDuplicates(file.idols, (i) => i.slug, "idols", "slug", ctx);
-    flagDuplicates(file.groups, (g) => g.slug, "groups", "slug", ctx);
+    flagDuplicates(file.acts, (a) => a.slug, "acts", "slug", ctx);
   });
 
 export type ImportFile = z.infer<typeof importFileSchema>;
@@ -170,7 +196,7 @@ function flagDuplicates<T>(
   });
 }
 
-/** Zod issues as `groups[0].members[2].joinDate: must be a date written YYYY-MM-DD`. */
+/** Zod issues as `acts[0].members[2].joinDate: must be a date written YYYY-MM-DD`. */
 export function describeIssues(error: z.ZodError): string[] {
   return error.issues.map((issue) => {
     const path = issue.path
@@ -182,7 +208,10 @@ export function describeIssues(error: z.ZodError): string[] {
 
 // --- Import ------------------------------------------------------------------
 
-/** Problems that need the database to find: unknown references, parent loops. */
+/**
+ * Problems that need the database to find: unknown references, parent loops,
+ * and rules that only break once the file is combined with what's stored.
+ */
 export class ImportError extends Error {
   constructor(readonly problems: string[]) {
     super(`Import failed:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
@@ -198,7 +227,7 @@ interface Counts {
 export interface ImportSummary {
   companies: Counts;
   idols: Counts;
-  groups: Counts;
+  acts: Counts;
   memberships: Counts & { removed: number };
   /** Things that imported fine but are probably mistakes. */
   warnings: string[];
@@ -218,7 +247,7 @@ export async function importIdolData(
   const summary: ImportSummary = {
     companies: { created: 0, updated: 0 },
     idols: { created: 0, updated: 0 },
-    groups: { created: 0, updated: 0 },
+    acts: { created: 0, updated: 0 },
     memberships: { created: 0, updated: 0, removed: 0 },
     warnings: [],
   };
@@ -228,7 +257,7 @@ export async function importIdolData(
         await checkReferences(tx, file);
         await writeCompanies(tx, file.companies, summary);
         await writeIdols(tx, file.idols, summary);
-        await writeGroups(tx, file.groups, summary);
+        await writeActs(tx, file.acts, summary);
         if (options.dryRun) throw new DryRunRollback();
       },
       // Imports are sequential round-trips; Prisma's 5s default is for requests.
@@ -260,7 +289,7 @@ async function checkReferences(tx: Tx, file: ImportFile): Promise<void> {
   }
 
   const positions = new Set(
-    file.groups.flatMap((g) => g.members ?? []).flatMap((m) => (m.positions ?? []).map((p) => p.position)),
+    file.acts.flatMap((a) => a.members ?? []).flatMap((m) => (m.positions ?? []).map((p) => p.position)),
   );
   const knownPositions = await tx.position.findMany({ where: { code: { in: [...positions] } } });
   for (const code of missing(
@@ -272,7 +301,7 @@ async function checkReferences(tx: Tx, file: ImportFile): Promise<void> {
 
   const companyRefs = new Set([
     ...file.companies.flatMap((c) => (c.parent ? [c.parent] : [])),
-    ...file.groups.flatMap((g) => (g.companies ?? []).map((c) => c.company)),
+    ...file.acts.flatMap((a) => (a.companies ?? []).map((c) => c.company)),
   ]);
   const inFileCompanies = file.companies.map((c) => c.name);
   const dbCompanies = await tx.company.findMany({ where: { name: { in: [...companyRefs] } } });
@@ -280,19 +309,16 @@ async function checkReferences(tx: Tx, file: ImportFile): Promise<void> {
     problems.push(`unknown company "${name}" (add it under "companies")`);
   }
 
-  const idolRefs = new Set(file.groups.flatMap((g) => (g.members ?? []).map((m) => m.idol)));
+  const idolRefs = new Set(file.acts.flatMap((a) => (a.members ?? []).map((m) => m.idol)));
   const dbIdols = await tx.idol.findMany({ where: { slug: { in: [...idolRefs] } }, select: { slug: true } });
   for (const s of missing(idolRefs, [...file.idols.map((i) => i.slug), ...dbIdols.map((i) => i.slug)])) {
     problems.push(`unknown idol "${s}" (add it under "idols")`);
   }
 
-  const groupRefs = new Set(file.groups.flatMap((g) => (g.parent ? [g.parent] : [])));
-  const dbGroups = await tx.group.findMany({
-    where: { slug: { in: [...groupRefs] } },
-    select: { slug: true },
-  });
-  for (const s of missing(groupRefs, [...file.groups.map((g) => g.slug), ...dbGroups.map((g) => g.slug)])) {
-    problems.push(`unknown parent group "${s}"`);
+  const actRefs = new Set(file.acts.flatMap((a) => (a.parent ? [a.parent] : [])));
+  const dbActs = await tx.act.findMany({ where: { slug: { in: [...actRefs] } }, select: { slug: true } });
+  for (const s of missing(actRefs, [...file.acts.map((a) => a.slug), ...dbActs.map((a) => a.slug)])) {
+    problems.push(`unknown parent act "${s}"`);
   }
 
   if (problems.length > 0) throw new ImportError(problems);
@@ -369,51 +395,55 @@ async function writeIdols(tx: Tx, idols: ImportFile["idols"], summary: ImportSum
   }
 }
 
-async function writeGroups(tx: Tx, groups: ImportFile["groups"], summary: ImportSummary) {
-  // Pass 1: the groups themselves, so pass 2 can point sub-units at a parent
+async function writeActs(tx: Tx, acts: ImportFile["acts"], summary: ImportSummary) {
+  // Pass 1: the acts themselves, so pass 2 can point sub-units at a parent
   // that appears later in the file.
   const ids = new Map<string, string>();
-  for (const g of groups) {
+  for (const a of acts) {
     const data = {
-      slug: g.slug,
-      name: g.name,
-      nativeName: g.nativeName ?? null,
-      debutDate: dateOrNull(g.debutDate),
-      disbandDate: dateOrNull(g.disbandDate),
+      slug: a.slug,
+      kind: a.kind,
+      name: a.name,
+      nativeName: a.nativeName ?? null,
+      debutDate: dateOrNull(a.debutDate),
+      disbandDate: dateOrNull(a.disbandDate),
+      // Cleared here and set in pass 2, so an act turning SOLO never sits with
+      // a stale parent long enough to trip the database's check.
+      parentActId: null,
     };
-    const existing = await tx.group.findUnique({ where: { slug: g.slug }, select: { id: true } });
+    const existing = await tx.act.findUnique({ where: { slug: a.slug }, select: { id: true } });
     const { id } = existing
-      ? await tx.group.update({ where: { id: existing.id }, data })
-      : await tx.group.create({ data });
-    summary.groups[existing ? "updated" : "created"]++;
-    ids.set(g.slug, id);
+      ? await tx.act.update({ where: { id: existing.id }, data })
+      : await tx.act.create({ data });
+    summary.acts[existing ? "updated" : "created"]++;
+    ids.set(a.slug, id);
   }
 
-  // Pass 2: parents, then everything hanging off each group.
-  for (const g of groups) {
-    const id = ids.get(g.slug)!;
-    const parentGroupId = g.parent
-      ? (ids.get(g.parent) ?? (await tx.group.findUniqueOrThrow({ where: { slug: g.parent } })).id)
+  // Pass 2: parents, then everything hanging off each act.
+  for (const a of acts) {
+    const id = ids.get(a.slug)!;
+    const parentActId = a.parent
+      ? (ids.get(a.parent) ?? (await tx.act.findUniqueOrThrow({ where: { slug: a.parent } })).id)
       : null;
-    await tx.group.update({ where: { id }, data: { parentGroupId } });
+    await tx.act.update({ where: { id }, data: { parentActId } });
 
-    if (g.aliases) {
-      const aliases = [...new Set(g.aliases)];
-      await tx.groupAlias.deleteMany({ where: { groupId: id, alias: { notIn: aliases } } });
-      await tx.groupAlias.createMany({
-        data: aliases.map((alias) => ({ groupId: id, alias })),
+    if (a.aliases) {
+      const aliases = [...new Set(a.aliases)];
+      await tx.actAlias.deleteMany({ where: { actId: id, alias: { notIn: aliases } } });
+      await tx.actAlias.createMany({
+        data: aliases.map((alias) => ({ actId: id, alias })),
         skipDuplicates: true,
       });
     }
 
-    if (g.companies) {
+    if (a.companies) {
       // Replaced wholesale: nothing refers to these rows, so there are no ids
       // worth keeping stable.
-      await tx.groupCompany.deleteMany({ where: { groupId: id } });
-      for (const c of g.companies) {
-        await tx.groupCompany.create({
+      await tx.actCompany.deleteMany({ where: { actId: id } });
+      for (const c of a.companies) {
+        await tx.actCompany.create({
           data: {
-            groupId: id,
+            actId: id,
             companyId: await companyId(tx, c.company),
             startDate: dateOrNull(c.startDate),
             endDate: dateOrNull(c.endDate),
@@ -422,23 +452,25 @@ async function writeGroups(tx: Tx, groups: ImportFile["groups"], summary: Import
       }
     }
 
-    if (g.members) await syncMembers(tx, id, g.members, summary);
+    if (a.members) await syncMembers(tx, id, a.members, summary);
   }
 
-  for (const g of groups) {
-    await assertNoParentLoop(ids.get(g.slug)!, `group "${g.slug}"`, async (id) => {
-      const row = await tx.group.findUniqueOrThrow({ where: { id }, select: { parentGroupId: true } });
-      return row.parentGroupId;
+  for (const a of acts) {
+    await assertNoParentLoop(ids.get(a.slug)!, `act "${a.slug}"`, async (id) => {
+      const row = await tx.act.findUniqueOrThrow({ where: { id }, select: { parentActId: true } });
+      return row.parentActId;
     });
   }
 
+  await checkSoloActs(tx, [...ids.values()], summary);
+
   // Either side can break the rule: a sub-unit gaining a member, or its main
   // group losing one. So check every imported sub-unit, and every sub-unit of
-  // an imported group.
-  const subUnits = await tx.group.findMany({
+  // an imported act.
+  const subUnits = await tx.act.findMany({
     where: {
-      parentGroupId: { not: null },
-      OR: [{ id: { in: [...ids.values()] } }, { parentGroupId: { in: [...ids.values()] } }],
+      parentActId: { not: null },
+      OR: [{ id: { in: [...ids.values()] } }, { parentActId: { in: [...ids.values()] } }],
     },
     select: { slug: true },
     orderBy: { slug: "asc" },
@@ -450,8 +482,8 @@ async function writeGroups(tx: Tx, groups: ImportFile["groups"], summary: Import
 // ids stay put across re-imports for anything that comes to reference them.
 async function syncMembers(
   tx: Tx,
-  groupId: string,
-  members: NonNullable<ImportFile["groups"][number]["members"]>,
+  actId: string,
+  members: NonNullable<ImportFile["acts"][number]["members"]>,
   summary: ImportSummary,
 ) {
   const idols = await tx.idol.findMany({
@@ -459,17 +491,17 @@ async function syncMembers(
     select: { id: true, slug: true },
   });
   const idolIds = new Map(idols.map((i) => [i.slug, i.id]));
-  const existing = await tx.groupMembership.findMany({ where: { groupId } });
+  const existing = await tx.actMembership.findMany({ where: { actId } });
   const kept = new Set<string>();
 
   for (const m of members) {
     const idolId = idolIds.get(m.idol)!;
     const joinDate = m.joinDate ?? null;
     const match = existing.find((e) => e.idolId === idolId && dateString(e.joinDate) === joinDate);
-    const data = { idolId, groupId, joinDate: dateOrNull(m.joinDate), leaveDate: dateOrNull(m.leaveDate) };
+    const data = { idolId, actId, joinDate: dateOrNull(m.joinDate), leaveDate: dateOrNull(m.leaveDate) };
     const { id } = match
-      ? await tx.groupMembership.update({ where: { id: match.id }, data })
-      : await tx.groupMembership.create({ data });
+      ? await tx.actMembership.update({ where: { id: match.id }, data })
+      : await tx.actMembership.create({ data });
     summary.memberships[match ? "updated" : "created"]++;
     kept.add(id);
 
@@ -488,30 +520,67 @@ async function syncMembers(
 
   const stale = existing.filter((e) => !kept.has(e.id)).map((e) => e.id);
   if (stale.length > 0) {
-    await tx.groupMembership.deleteMany({ where: { id: { in: stale } } });
+    await tx.actMembership.deleteMany({ where: { id: { in: stale } } });
     summary.memberships.removed += stale.length;
   }
 }
 
+// The solo rules that span rows, checked against what's stored once the file
+// is written: the file alone can't see an act that kept its stored members or
+// sub-units because it left those lists out.
+async function checkSoloActs(tx: Tx, actIds: string[], summary: ImportSummary) {
+  const problems: string[] = [];
+  const touched = await tx.act.findMany({
+    where: { id: { in: actIds } },
+    select: {
+      slug: true,
+      kind: true,
+      parentAct: { select: { slug: true, kind: true } },
+      subUnits: { select: { slug: true } },
+      memberships: { select: { idolId: true, _count: { select: { positions: true } } } },
+    },
+    orderBy: { slug: "asc" },
+  });
+
+  for (const act of touched) {
+    if (act.parentAct?.kind === ActKind.SOLO) {
+      problems.push(`act "${act.slug}" has solo act "${act.parentAct.slug}" as its parent`);
+    }
+    if (act.kind !== ActKind.SOLO) continue;
+
+    if (act.subUnits.length > 0) {
+      problems.push(`solo act "${act.slug}" has sub-units: ${act.subUnits.map((u) => u.slug).join(", ")}`);
+    }
+    const people = new Set(act.memberships.map((m) => m.idolId));
+    if (people.size > 1) problems.push(`solo act "${act.slug}" has ${people.size} members`);
+    if (act.memberships.some((m) => m._count.positions > 0)) {
+      problems.push(`solo act "${act.slug}" has positions, which solo acts don't have`);
+    }
+    if (people.size === 0) summary.warnings.push(`solo act "${act.slug}" has no member yet`);
+  }
+
+  if (problems.length > 0) throw new ImportError(problems);
+}
+
 // Sub-unit members are meant to be recorded in the main group too (see the
-// Group model). Not an error — the main group's list may simply not be in this
+// Act model). Not an error — the main group's list may simply not be in this
 // file yet — but worth saying.
 async function warnMissingFromParent(tx: Tx, slug: string, summary: ImportSummary) {
-  const unit = await tx.group.findUniqueOrThrow({
+  const unit = await tx.act.findUniqueOrThrow({
     where: { slug },
     select: {
-      parentGroup: { select: { slug: true, memberships: { select: { idolId: true } } } },
+      parentAct: { select: { slug: true, memberships: { select: { idolId: true } } } },
       memberships: { select: { idol: { select: { id: true, slug: true } } } },
     },
   });
-  if (!unit.parentGroup) return;
-  const inParent = new Set(unit.parentGroup.memberships.map((m) => m.idolId));
+  if (!unit.parentAct) return;
+  const inParent = new Set(unit.parentAct.memberships.map((m) => m.idolId));
   const absent = [
     ...new Set(unit.memberships.filter((m) => !inParent.has(m.idol.id)).map((m) => m.idol.slug)),
   ];
   if (absent.length > 0) {
     summary.warnings.push(
-      `sub-unit "${slug}" has members not in its main group "${unit.parentGroup.slug}": ${absent.join(", ")}`,
+      `sub-unit "${slug}" has members not in its main group "${unit.parentAct.slug}": ${absent.join(", ")}`,
     );
   }
 }

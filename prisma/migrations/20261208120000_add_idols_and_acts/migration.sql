@@ -1,6 +1,9 @@
 -- CreateEnum
 CREATE TYPE "Gender" AS ENUM ('FEMALE', 'MALE', 'NONBINARY');
 
+-- CreateEnum
+CREATE TYPE "ActKind" AS ENUM ('GROUP', 'SOLO');
+
 -- CreateTable
 CREATE TABLE "Country" (
     "code" TEXT NOT NULL,
@@ -20,27 +23,28 @@ CREATE TABLE "Company" (
 );
 
 -- CreateTable
-CREATE TABLE "Group" (
+CREATE TABLE "Act" (
     "id" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
+    "kind" "ActKind" NOT NULL DEFAULT 'GROUP',
     "name" TEXT NOT NULL,
     "nativeName" TEXT,
     "debutDate" DATE,
     "disbandDate" DATE,
-    "parentGroupId" TEXT,
+    "parentActId" TEXT,
 
-    CONSTRAINT "Group_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "Act_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
-CREATE TABLE "GroupCompany" (
+CREATE TABLE "ActCompany" (
     "id" TEXT NOT NULL,
-    "groupId" TEXT NOT NULL,
+    "actId" TEXT NOT NULL,
     "companyId" TEXT NOT NULL,
     "startDate" DATE,
     "endDate" DATE,
 
-    CONSTRAINT "GroupCompany_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "ActCompany_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -70,14 +74,14 @@ CREATE TABLE "IdolNationality" (
 );
 
 -- CreateTable
-CREATE TABLE "GroupMembership" (
+CREATE TABLE "ActMembership" (
     "id" TEXT NOT NULL,
     "idolId" TEXT NOT NULL,
-    "groupId" TEXT NOT NULL,
+    "actId" TEXT NOT NULL,
     "joinDate" DATE,
     "leaveDate" DATE,
 
-    CONSTRAINT "GroupMembership_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "ActMembership_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -110,12 +114,12 @@ CREATE TABLE "IdolAlias" (
 );
 
 -- CreateTable
-CREATE TABLE "GroupAlias" (
+CREATE TABLE "ActAlias" (
     "id" TEXT NOT NULL,
-    "groupId" TEXT NOT NULL,
+    "actId" TEXT NOT NULL,
     "alias" TEXT NOT NULL,
 
-    CONSTRAINT "GroupAlias_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "ActAlias_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateIndex
@@ -125,19 +129,22 @@ CREATE UNIQUE INDEX "Company_name_key" ON "Company"("name");
 CREATE INDEX "Company_parentCompanyId_idx" ON "Company"("parentCompanyId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Group_slug_key" ON "Group"("slug");
+CREATE UNIQUE INDEX "Act_slug_key" ON "Act"("slug");
 
 -- CreateIndex
-CREATE INDEX "Group_name_idx" ON "Group"("name");
+CREATE INDEX "Act_kind_idx" ON "Act"("kind");
 
 -- CreateIndex
-CREATE INDEX "Group_parentGroupId_idx" ON "Group"("parentGroupId");
+CREATE INDEX "Act_name_idx" ON "Act"("name");
 
 -- CreateIndex
-CREATE INDEX "GroupCompany_groupId_idx" ON "GroupCompany"("groupId");
+CREATE INDEX "Act_parentActId_idx" ON "Act"("parentActId");
 
 -- CreateIndex
-CREATE INDEX "GroupCompany_companyId_idx" ON "GroupCompany"("companyId");
+CREATE INDEX "ActCompany_actId_idx" ON "ActCompany"("actId");
+
+-- CreateIndex
+CREATE INDEX "ActCompany_companyId_idx" ON "ActCompany"("companyId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Idol_slug_key" ON "Idol"("slug");
@@ -149,10 +156,10 @@ CREATE INDEX "Idol_stageName_idx" ON "Idol"("stageName");
 CREATE INDEX "IdolNationality_countryCode_idx" ON "IdolNationality"("countryCode");
 
 -- CreateIndex
-CREATE INDEX "GroupMembership_groupId_idx" ON "GroupMembership"("groupId");
+CREATE INDEX "ActMembership_actId_idx" ON "ActMembership"("actId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "GroupMembership_idolId_groupId_joinDate_key" ON "GroupMembership"("idolId", "groupId", "joinDate");
+CREATE UNIQUE INDEX "ActMembership_idolId_actId_joinDate_key" ON "ActMembership"("idolId", "actId", "joinDate");
 
 -- CreateIndex
 CREATE INDEX "MembershipPosition_membershipId_idx" ON "MembershipPosition"("membershipId");
@@ -167,22 +174,22 @@ CREATE INDEX "IdolAlias_alias_idx" ON "IdolAlias"("alias");
 CREATE UNIQUE INDEX "IdolAlias_idolId_alias_key" ON "IdolAlias"("idolId", "alias");
 
 -- CreateIndex
-CREATE INDEX "GroupAlias_alias_idx" ON "GroupAlias"("alias");
+CREATE INDEX "ActAlias_alias_idx" ON "ActAlias"("alias");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "GroupAlias_groupId_alias_key" ON "GroupAlias"("groupId", "alias");
+CREATE UNIQUE INDEX "ActAlias_actId_alias_key" ON "ActAlias"("actId", "alias");
 
 -- AddForeignKey
 ALTER TABLE "Company" ADD CONSTRAINT "Company_parentCompanyId_fkey" FOREIGN KEY ("parentCompanyId") REFERENCES "Company"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Group" ADD CONSTRAINT "Group_parentGroupId_fkey" FOREIGN KEY ("parentGroupId") REFERENCES "Group"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Act" ADD CONSTRAINT "Act_parentActId_fkey" FOREIGN KEY ("parentActId") REFERENCES "Act"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "GroupCompany" ADD CONSTRAINT "GroupCompany_groupId_fkey" FOREIGN KEY ("groupId") REFERENCES "Group"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ActCompany" ADD CONSTRAINT "ActCompany_actId_fkey" FOREIGN KEY ("actId") REFERENCES "Act"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "GroupCompany" ADD CONSTRAINT "GroupCompany_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "ActCompany" ADD CONSTRAINT "ActCompany_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Idol" ADD CONSTRAINT "Idol_birthCountryCode_fkey" FOREIGN KEY ("birthCountryCode") REFERENCES "Country"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -194,13 +201,13 @@ ALTER TABLE "IdolNationality" ADD CONSTRAINT "IdolNationality_idolId_fkey" FOREI
 ALTER TABLE "IdolNationality" ADD CONSTRAINT "IdolNationality_countryCode_fkey" FOREIGN KEY ("countryCode") REFERENCES "Country"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "GroupMembership" ADD CONSTRAINT "GroupMembership_idolId_fkey" FOREIGN KEY ("idolId") REFERENCES "Idol"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ActMembership" ADD CONSTRAINT "ActMembership_idolId_fkey" FOREIGN KEY ("idolId") REFERENCES "Idol"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "GroupMembership" ADD CONSTRAINT "GroupMembership_groupId_fkey" FOREIGN KEY ("groupId") REFERENCES "Group"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ActMembership" ADD CONSTRAINT "ActMembership_actId_fkey" FOREIGN KEY ("actId") REFERENCES "Act"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "MembershipPosition" ADD CONSTRAINT "MembershipPosition_membershipId_fkey" FOREIGN KEY ("membershipId") REFERENCES "GroupMembership"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "MembershipPosition" ADD CONSTRAINT "MembershipPosition_membershipId_fkey" FOREIGN KEY ("membershipId") REFERENCES "ActMembership"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "MembershipPosition" ADD CONSTRAINT "MembershipPosition_positionCode_fkey" FOREIGN KEY ("positionCode") REFERENCES "Position"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -209,7 +216,7 @@ ALTER TABLE "MembershipPosition" ADD CONSTRAINT "MembershipPosition_positionCode
 ALTER TABLE "IdolAlias" ADD CONSTRAINT "IdolAlias_idolId_fkey" FOREIGN KEY ("idolId") REFERENCES "Idol"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "GroupAlias" ADD CONSTRAINT "GroupAlias_groupId_fkey" FOREIGN KEY ("groupId") REFERENCES "Group"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ActAlias" ADD CONSTRAINT "ActAlias_actId_fkey" FOREIGN KEY ("actId") REFERENCES "Act"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 
 
@@ -220,22 +227,27 @@ ALTER TABLE "GroupAlias" ADD CONSTRAINT "GroupAlias_groupId_fkey" FOREIGN KEY ("
 ALTER TABLE "Company" ADD CONSTRAINT "Company_not_own_parent_check" CHECK ("parentCompanyId" <> "id");
 
 -- AddCheckConstraint
-ALTER TABLE "Group" ADD CONSTRAINT "Group_not_own_parent_check" CHECK ("parentGroupId" <> "id");
+ALTER TABLE "Act" ADD CONSTRAINT "Act_not_own_parent_check" CHECK ("parentActId" <> "id");
 
 -- AddCheckConstraint
-ALTER TABLE "Group" ADD CONSTRAINT "Group_dates_check" CHECK ("disbandDate" >= "debutDate");
+-- A solo career is never a sub-unit. (That it has exactly one member spans
+-- rows, so the import code keeps that rule.)
+ALTER TABLE "Act" ADD CONSTRAINT "Act_solo_has_no_parent_check" CHECK ("kind" <> 'SOLO' OR "parentActId" IS NULL);
 
 -- AddCheckConstraint
-ALTER TABLE "Group" ADD CONSTRAINT "Group_slug_format_check" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+ALTER TABLE "Act" ADD CONSTRAINT "Act_dates_check" CHECK ("disbandDate" >= "debutDate");
+
+-- AddCheckConstraint
+ALTER TABLE "Act" ADD CONSTRAINT "Act_slug_format_check" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
 
 -- AddCheckConstraint
 ALTER TABLE "Idol" ADD CONSTRAINT "Idol_slug_format_check" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
 
 -- AddCheckConstraint
-ALTER TABLE "GroupCompany" ADD CONSTRAINT "GroupCompany_dates_check" CHECK ("endDate" >= "startDate");
+ALTER TABLE "ActCompany" ADD CONSTRAINT "ActCompany_dates_check" CHECK ("endDate" >= "startDate");
 
 -- AddCheckConstraint
-ALTER TABLE "GroupMembership" ADD CONSTRAINT "GroupMembership_dates_check" CHECK ("leaveDate" >= "joinDate");
+ALTER TABLE "ActMembership" ADD CONSTRAINT "ActMembership_dates_check" CHECK ("leaveDate" >= "joinDate");
 
 -- AddCheckConstraint
 ALTER TABLE "MembershipPosition" ADD CONSTRAINT "MembershipPosition_dates_check" CHECK ("endDate" >= "startDate");

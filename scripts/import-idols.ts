@@ -1,6 +1,6 @@
-// Loads idols, groups and companies from a JSON file into the database. See
-// src/core/idols/importData.ts for how re-imports behave, and
-// data/idols.example.json for the file format.
+// Loads idols, acts (groups, sub-units, solo careers) and companies from a
+// JSON file into the database. See src/core/idols/importData.ts for how
+// re-imports behave, and data/idols.example.json for the file format.
 //
 //   npm run idols:import -- data/idols.json --dry-run   # show what would change
 //   npm run idols:import -- data/idols.json
@@ -45,7 +45,7 @@ async function main(): Promise<number> {
     console.log(dryRun ? "Dry run — nothing was written. This import would:" : "Imported:");
     console.log(`  companies    ${s.companies.created} created, ${s.companies.updated} updated`);
     console.log(`  idols        ${s.idols.created} created, ${s.idols.updated} updated`);
-    console.log(`  groups       ${s.groups.created} created, ${s.groups.updated} updated`);
+    console.log(`  acts         ${s.acts.created} created, ${s.acts.updated} updated`);
     console.log(
       `  memberships  ${s.memberships.created} created, ${s.memberships.updated} updated, ${s.memberships.removed} removed`,
     );

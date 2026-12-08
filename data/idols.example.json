@@ -1,0 +1,122 @@
+{
+  "companies": [
+    { "name": "Orbit Media Group", "nativeName": "오빗미디어그룹" },
+    {
+      "name": "Starlight Entertainment",
+      "nativeName": "스타라이트 엔터테인먼트",
+      "parent": "Orbit Media Group"
+    },
+    { "name": "Northwind Agency" },
+    { "name": "Moonrise Records", "parent": "Orbit Media Group" }
+  ],
+  "idols": [
+    {
+      "slug": "nova-2001",
+      "stageName": "Nova",
+      "nativeStageName": "노바",
+      "familyName": "Han",
+      "givenName": "Seoyeon",
+      "nativeFamilyName": "한",
+      "nativeGivenName": "서연",
+      "birthDate": "2001-03-14",
+      "birthCity": "Busan",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Han Seoyeon", "Han Seo-yeon"]
+    },
+    {
+      "slug": "lumi-2002",
+      "stageName": "Lumi",
+      "familyName": "Park",
+      "givenName": "Jiwoo",
+      "nativeFamilyName": "박",
+      "nativeGivenName": "지우",
+      "birthDate": "2002-11-02",
+      "birthCity": "Los Angeles",
+      "birthCountry": "US",
+      "gender": "FEMALE",
+      "nationalities": ["KR", "US"],
+      "aliases": ["Jiwoo Park"]
+    },
+    {
+      "slug": "rei-2000",
+      "stageName": "Rei",
+      "familyName": "Sato",
+      "givenName": "Rei",
+      "birthDate": "2000-07-21",
+      "birthCity": "Osaka",
+      "birthCountry": "JP",
+      "gender": "FEMALE",
+      "nationalities": ["JP"]
+    }
+  ],
+  "acts": [
+    {
+      "slug": "stellar",
+      "kind": "GROUP",
+      "name": "STELLAR",
+      "nativeName": "스텔라",
+      "debutDate": "2020-05-01",
+      "aliases": ["STLR"],
+      "companies": [
+        { "company": "Starlight Entertainment", "startDate": "2020-05-01", "endDate": "2024-12-31" },
+        { "company": "Northwind Agency", "startDate": "2025-01-01" }
+      ],
+      "members": [
+        {
+          "idol": "nova-2001",
+          "joinDate": "2020-05-01",
+          "positions": [
+            { "position": "LEADER", "startDate": "2020-05-01", "endDate": "2023-08-31" },
+            { "position": "MAIN_VOCAL" }
+          ]
+        },
+        {
+          "idol": "lumi-2002",
+          "joinDate": "2020-05-01",
+          "positions": [{ "position": "LEADER", "startDate": "2023-09-01" }, { "position": "MAIN_RAPPER" }]
+        },
+        {
+          "idol": "rei-2000",
+          "joinDate": "2020-05-01",
+          "leaveDate": "2023-08-31",
+          "positions": [{ "position": "MAIN_DANCER" }]
+        }
+      ]
+    },
+    {
+      "slug": "stellar-nl",
+      "name": "STELLAR N&L",
+      "parent": "stellar",
+      "debutDate": "2022-02-14",
+      "companies": [
+        { "company": "Starlight Entertainment", "startDate": "2022-02-14", "endDate": "2024-12-31" },
+        { "company": "Northwind Agency", "startDate": "2025-01-01" }
+      ],
+      "members": [
+        { "idol": "nova-2001", "joinDate": "2022-02-14" },
+        { "idol": "lumi-2002", "joinDate": "2022-02-14" }
+      ]
+    },
+    {
+      "slug": "nova-solo",
+      "kind": "SOLO",
+      "name": "NOVA",
+      "nativeName": "노바",
+      "debutDate": "2024-04-10",
+      "companies": [{ "company": "Moonrise Records", "startDate": "2024-04-10" }],
+      "members": [{ "idol": "nova-2001", "joinDate": "2024-04-10" }]
+    },
+    {
+      "slug": "rei-solo",
+      "kind": "SOLO",
+      "name": "REI",
+      "nativeName": "레이",
+      "debutDate": "2024-06-01",
+      "aliases": ["Rei Sato"],
+      "companies": [{ "company": "Northwind Agency", "startDate": "2024-06-01" }],
+      "members": [{ "idol": "rei-2000", "joinDate": "2024-06-01" }]
+    }
+  ]
+}

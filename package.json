@@ -18,6 +18,7 @@
     "twitch:auth": "tsx scripts/twitch-auth.ts",
     "discord:register": "tsx scripts/register-discord-commands.ts",
     "ai:smoke": "tsx scripts/ai-smoke.ts",
+    "idols:import": "tsx scripts/import-idols.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

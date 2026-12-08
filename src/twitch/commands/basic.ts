@@ -5,6 +5,7 @@ import {
   pointsCommand,
   naevisbotCommand,
   forgetCommand,
+  idolCommand,
   sharedCommands,
 } from "../../core/commands/shared.js";
 import type { CommandContext } from "../../core/commands/types.js";
@@ -60,6 +61,14 @@ export const forget: TwitchCommand = {
   },
 };
 
+export const idol: TwitchCommand = {
+  name: "idol",
+  description: idolCommand.description,
+  async run(ctx) {
+    await idolCommand.run(toContext(ctx));
+  },
+};
+
 export const help: TwitchCommand = {
   name: "help",
   description: "List available commands.",
@@ -69,4 +78,4 @@ export const help: TwitchCommand = {
   },
 };
 
-export const basicCommands: TwitchCommand[] = [ping, uptime, points, naevisbot, forget, help];
+export const basicCommands: TwitchCommand[] = [ping, uptime, points, naevisbot, forget, idol, help];

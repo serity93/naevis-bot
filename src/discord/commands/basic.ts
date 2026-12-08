@@ -6,6 +6,7 @@ import {
   pointsCommand,
   naevisbotCommand,
   forgetCommand,
+  idolCommand,
   sharedCommands,
 } from "../../core/commands/shared.js";
 import type { CommandContext } from "../../core/commands/types.js";
@@ -58,6 +59,13 @@ export const forget: DiscordCommand = {
   },
 };
 
+export const idol: DiscordCommand = {
+  data: new SlashCommandBuilder().setName("idol").setDescription(idolCommand.description),
+  async execute(interaction) {
+    await idolCommand.run(toContext(interaction));
+  },
+};
+
 export const help: DiscordCommand = {
   data: new SlashCommandBuilder().setName("help").setDescription("List available commands."),
   async execute(interaction) {
@@ -66,4 +74,4 @@ export const help: DiscordCommand = {
   },
 };
 
-export const basicCommands: DiscordCommand[] = [ping, uptime, points, naevisbot, forget, help];
+export const basicCommands: DiscordCommand[] = [ping, uptime, points, naevisbot, forget, idol, help];

@@ -2,6 +2,7 @@ import type { SharedCommand } from "./types.js";
 import { toDbPlatform } from "../platform.js";
 import { getPointsFor } from "../points/pointsService.js";
 import { clearHistory, historyKey } from "../ai/history.js";
+import { formatPull, pullRandomIdol } from "../idols/pullService.js";
 
 const startedAt = Date.now();
 
@@ -65,10 +66,24 @@ export const forgetCommand: SharedCommand = {
   },
 };
 
+export const idolCommand: SharedCommand = {
+  name: "idol",
+  description: "Pull a random idol.",
+  async run(ctx) {
+    const pull = await pullRandomIdol();
+    if (!pull) {
+      await ctx.reply("There are no idols to pull yet.");
+      return;
+    }
+    await ctx.reply(`${ctx.authorName}, you pulled ${formatPull(pull)}!`);
+  },
+};
+
 export const sharedCommands: SharedCommand[] = [
   pingCommand,
   uptimeCommand,
   pointsCommand,
   naevisbotCommand,
   forgetCommand,
+  idolCommand,
 ];

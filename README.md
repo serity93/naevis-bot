@@ -152,6 +152,7 @@ scripts/
   import-idols.ts              loads idols, acts and companies from a JSON file
 data/
   idols.example.json           sample import file (fictional idols)
+  idols.seed.json              starting data for real acts, with CHECK notes to verify
 prisma/
   schema.prisma    database schema
   migrations/      generated SQL migrations
@@ -326,6 +327,19 @@ npm run idols:import -- data/idols.json
   `Position` table (`LEADER`, `MAIN_VOCAL`, `MAIN_RAPPER`, `MAIN_DANCER`, …).
 - A sub-unit's members should also be listed in the main group; the import
   warns when they aren't.
+- Any record may carry `"notes"`, free text for whoever maintains the file.
+  The import ignores it.
+
+[`data/idols.seed.json`](data/idols.seed.json) is real starting data: about
+45 girl groups and soloists, with their sub-units and members' solo acts.
+Much of it was compiled from memory and fan sites, so values that need
+checking are flagged `CHECK:` in `notes`, and facts the schema can't hold yet
+(a hiatus, a reunion, a second managing company) are noted as `SCHEMA:`.
+Review the flags, and any slugs you'd change, before the first import:
+
+```bash
+npm run idols:import -- data/idols.seed.json
+```
 
 ### Running everything with Docker Compose
 

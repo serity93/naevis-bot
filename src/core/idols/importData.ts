@@ -37,6 +37,10 @@ const date = z
   }, "is not a real date");
 const optionalDate = date.nullish();
 
+// Free text for whoever maintains the file, such as a value still to verify.
+// Accepted on every record and never stored.
+const notes = z.string().optional();
+
 // ISO dates compare correctly as strings.
 function inOrder(start: string | null | undefined, end: string | null | undefined): boolean {
   return start == null || end == null || end >= start;
@@ -47,6 +51,7 @@ const companySchema = z
     name: text,
     nativeName: optionalText,
     parent: optionalText, // another company's name
+    notes,
   })
   .strict()
   .refine((c) => c.parent !== c.name, { message: "a company can't be its own parent", path: ["parent"] });
@@ -66,6 +71,7 @@ const idolSchema = z
     gender: z.nativeEnum(Gender),
     nationalities: z.array(countryCode).optional(),
     aliases: z.array(text).optional(),
+    notes,
   })
   .strict();
 
@@ -83,6 +89,7 @@ const memberSchema = z
     joinDate: optionalDate,
     leaveDate: optionalDate,
     positions: z.array(positionSchema).optional(),
+    notes,
   })
   .strict()
   .refine((m) => inOrder(m.joinDate, m.leaveDate), {
@@ -91,7 +98,7 @@ const memberSchema = z
   });
 
 const actCompanySchema = z
-  .object({ company: text, startDate: optionalDate, endDate: optionalDate })
+  .object({ company: text, startDate: optionalDate, endDate: optionalDate, notes })
   .strict()
   .refine((c) => inOrder(c.startDate, c.endDate), {
     message: "endDate is before startDate",
@@ -110,6 +117,7 @@ const actSchema = z
     aliases: z.array(text).optional(),
     companies: z.array(actCompanySchema).optional(),
     members: z.array(memberSchema).optional(),
+    notes,
   })
   .strict()
   .superRefine((a, ctx) => {

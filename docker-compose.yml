@@ -11,8 +11,20 @@ services:
       # value differs between `npm run dev` (localhost) and the container.
       # environment: overrides env_file:, so .env keeps the dev-friendly one.
       AI_BASE_URL: http://ollama:11434
+      # The web server has to listen on all interfaces *inside* the container
+      # for the port mapping below to reach it. .env keeps 127.0.0.1, which is
+      # right for `npm run dev`.
+      WEB_HOST: 0.0.0.0
+    ports:
+      # Overlay and admin portal. Bound to the host's loopback for the same
+      # reason as Ollama's: the portal can create rewards and the overlay token
+      # is a bearer secret, so neither belongs on the LAN or the internet.
+      # `tailscale serve --bg 8080` on the host is what makes it reachable, over
+      # HTTPS, from your own devices. See the README.
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./tokens:/app/tokens
+      - ./media:/app/media
     depends_on:
       postgres:
         condition: service_healthy

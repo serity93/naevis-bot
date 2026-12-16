@@ -28,6 +28,7 @@ model Account {
 
   identities User[]
   linkCodes  AccountLinkCode[]
+  biases     Bias[]
 }
 
 model User {
@@ -226,6 +227,7 @@ model Act {
   aliases     ActAlias[]
   media       IdolMedia[]
   pulls       IdolPull[]
+  biases      Bias[]
 
   @@index([kind])
   @@index([name])
@@ -275,6 +277,7 @@ model Idol {
   aliases       IdolAlias[]
   media         IdolMedia[]
   pulls         IdolPull[]
+  biases        Bias[]
 
   @@index([stageName])
 }
@@ -403,6 +406,32 @@ model IdolPull {
 
   @@index([userId])
   @@index([idolId, actId])
+}
+
+// One idol a viewer has picked as a bias, in one specific act: IZ*ONE
+// Chaewon and LE SSERAFIM Chaewon are two separate picks. Held on the Account
+// rather than an identity so the list is the same on Discord and Twitch; the
+// commands that write it require the account to be linked first.
+//
+// Only individual members are stored. "OT5" is worked out when the list is
+// shown, from whether every current member (or every member ever) is picked,
+// so it needs no row of its own and can't drift from the lineup data.
+//
+// Keyed on idol and act rather than on a membership, for the same reason as
+// IdolMedia: the idol import recreates memberships when a date is corrected.
+model Bias {
+  id        String   @id @default(cuid())
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  actId     String
+  act       Act      @relation(fields: [actId], references: [id], onDelete: Cascade)
+  idolId    String
+  idol      Idol     @relation(fields: [idolId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([accountId, actId, idolId])
+  @@index([actId])
+  @@index([idolId])
 }
 
 // Bot settings changed at runtime from the admin portal, as opposed to the

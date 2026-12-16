@@ -7,6 +7,7 @@ import { createTwitchAuthProvider } from "./authProvider.js";
 import { startWatchtimeTracking, type WatchtimeTracker } from "./watchtime.js";
 import { basicCommands } from "./commands/basic.js";
 import { linkCommands } from "./commands/link.js";
+import { createBiasCommands } from "./commands/bias.js";
 import type { TwitchCommand } from "./commands/types.js";
 import { maybeHandleTwitchAiChat } from "./aiChat.js";
 import { RedemptionController } from "./redemptions.js";
@@ -21,13 +22,13 @@ export async function startTwitchBot(): Promise<TwitchBot> {
   const { authProvider, botUserId, scopes, broadcasterUserId, broadcasterScopes } =
     await createTwitchAuthProvider();
 
-  const commands: TwitchCommand[] = [...basicCommands, ...linkCommands];
-  const commandMap = new Map(commands.map((c) => [c.name, c]));
-
   // Hoisted above the message handler because AI chat needs the bot's own
-  // login to notice when it is being addressed, and watchtime needs the same
-  // client further down.
+  // login to notice when it is being addressed, !biaslist resolves tagged
+  // users through it, and watchtime needs the same client further down.
   const apiClient = new ApiClient({ authProvider });
+
+  const commands: TwitchCommand[] = [...basicCommands, ...linkCommands, ...createBiasCommands(apiClient)];
+  const commandMap = new Map(commands.map((c) => [c.name, c]));
 
   // Resolved once here rather than added to config, so it can't drift from
   // the token actually in use. Failing to resolve it turns off AI chat on

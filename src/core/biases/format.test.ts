@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildBiasListParts,
   formatBiasMessages,
+  sharedBiasPicks,
   type BiasAct,
   type BiasActMember,
   type BiasPick,
@@ -117,6 +118,27 @@ test("long lists split between groups and repeat the soloist label", () => {
   const messages = formatBiasMessages("H: ", parts, 20);
   assert.deepEqual(messages, ["H: AAAA x | BBBB y", "CCCC z", "SOLOISTS: S1, S2, S3", "SOLOISTS: S4"]);
   for (const m of messages) assert.ok(m.length <= 20);
+});
+
+test("shared picks are the overlap only", () => {
+  const mine = [...picks("aespa", "Karina", "Winter"), ...picks("iu", "IU")];
+  const theirs = [...picks("aespa", "Winter", "Giselle"), ...picks("iu", "IU"), ...picks("ty", "Taeyeon")];
+  assert.deepEqual(sharedBiasPicks(mine, theirs), [...picks("aespa", "Winter"), ...picks("iu", "IU")]);
+});
+
+test("the same idol in different acts isn't shared", () => {
+  assert.deepEqual(sharedBiasPicks(picks("izone", "Chaewon"), picks("lsf", "Chaewon")), []);
+});
+
+test("no overlap shares nothing", () => {
+  assert.deepEqual(sharedBiasPicks(picks("aespa", "Karina"), picks("aespa", "Winter")), []);
+  assert.deepEqual(sharedBiasPicks(picks("aespa", "Karina"), []), []);
+});
+
+test("a shared whole group still reads as OT", () => {
+  const all = aespa.members.map((m) => m.idolId);
+  const shared = sharedBiasPicks(picks("aespa", ...all), [...picks("aespa", ...all), ...picks("iu", "IU")]);
+  assert.deepEqual(buildBiasListParts(acts, shared).groups, ["aespa OT4"]);
 });
 
 test("escape applies to names, not separators", () => {

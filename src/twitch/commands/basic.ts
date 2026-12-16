@@ -82,7 +82,7 @@ export const help: TwitchCommand = {
   name: "help",
   description: "List available commands.",
   async run(ctx) {
-    const names = [...sharedCommands.map((c) => c.name), "link", "biaslist", "help"];
+    const names = [...sharedCommands.map((c) => c.name), "link", "biaslist", "sharedbiases", "help"];
     await ctx.reply(`Available commands: ${names.map((n) => `!${n}`).join(", ")}`);
   },
 };

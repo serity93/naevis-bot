@@ -5,6 +5,7 @@ import {
   compareSeniority,
   formatBiasMessages,
   isEmptyBiasList,
+  sharedBiasPicks,
   type BiasAct,
   type BiasActMember,
   type BiasPick,
@@ -91,6 +92,43 @@ export async function renderBiasList(accountId: string, options: BiasListOptions
   const parts = buildBiasListParts(acts, picks, options.escape);
   if (isEmptyBiasList(parts)) return null;
   return formatBiasMessages(options.header, parts, options.maxLength);
+}
+
+export interface SharedBiasListOptions extends BiasListOptions {
+  // Ends the last message, e.g. " :D". Room for it is kept in every message.
+  footer: string;
+}
+
+export type SharedBiasListResult =
+  | { status: "SELF_EMPTY" }
+  | { status: "OTHER_EMPTY" }
+  | { status: "NONE_SHARED" }
+  | { status: "SHARED"; messages: string[] };
+
+// The /sharedbiases messages for two accounts: the biases both picked, laid
+// out like /biaslist. A null other account (unlinked, or never seen) has no
+// biases. Each side counts as empty the way /biaslist decides it, so picks
+// the idol import has since corrected away don't count.
+export async function renderSharedBiasList(
+  accountId: string,
+  otherAccountId: string | null,
+  options: SharedBiasListOptions,
+): Promise<SharedBiasListResult> {
+  const [acts, picks, otherPicks] = await Promise.all([
+    loadBiasActs(),
+    getBiasPicks(accountId),
+    otherAccountId ? getBiasPicks(otherAccountId) : Promise.resolve([]),
+  ]);
+
+  if (isEmptyBiasList(buildBiasListParts(acts, picks))) return { status: "SELF_EMPTY" };
+  if (isEmptyBiasList(buildBiasListParts(acts, otherPicks))) return { status: "OTHER_EMPTY" };
+
+  const parts = buildBiasListParts(acts, sharedBiasPicks(picks, otherPicks), options.escape);
+  if (isEmptyBiasList(parts)) return { status: "NONE_SHARED" };
+
+  const messages = formatBiasMessages(options.header, parts, options.maxLength - options.footer.length);
+  messages[messages.length - 1] += options.footer;
+  return { status: "SHARED", messages };
 }
 
 // Applies a diff rather than replacing the whole list, so two editors open at

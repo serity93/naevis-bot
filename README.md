@@ -50,7 +50,7 @@ Unlinking isn't implemented yet. When it lands it will need to decide what
 happens to that reward, or re-linking becomes a way to farm it — and which
 side keeps the account's bias list.
 
-**Bias lists** belong to the linked account, so both bias commands ask
+**Bias lists** belong to the linked account, so the bias commands ask
 unlinked users to run `/link` first.
 
 - `/bias` (Discord) opens a private editor: pick a group (or Soloists) from a
@@ -63,6 +63,9 @@ unlinked users to run `/link` first.
   groups A to Z, members oldest first (unknown birthdays last), soloists at
   the end, also oldest first, split across messages when it's too long. Twitch stops after three
   messages and points to Discord for the rest.
+- `/sharedbiases <user>` (Discord) and `!sharedbiases @name` (Twitch) show the
+  biases you and someone else both picked, laid out the same way. A pick is
+  shared only when it's the same idol in the same act.
 
 Only individual members are stored. "OT" is worked out when the list is
 shown: every member the group has ever had reads as `OT<all>`, otherwise

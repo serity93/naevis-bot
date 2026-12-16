@@ -163,6 +163,16 @@ body {
   text-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
 }
 
+/* Subtext under the name, e.g. congratulating a viewer who pulled one of
+   their own biases. Pulled up close, since it belongs to the name. */
+.reveal .note {
+  margin-top: -6px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #ff8cc8;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
 /* A pull with no gif yet: the name carries the card on its own. */
 .reveal.text-only {
   padding: 30px 52px 36px;

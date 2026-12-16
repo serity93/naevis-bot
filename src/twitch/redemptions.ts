@@ -3,7 +3,7 @@ import type { ChatClient } from "@twurple/chat";
 import { EventSubWsListener } from "@twurple/eventsub-ws";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
-import { performBiasPull, type BiasPullResult } from "../core/idols/biasPullService.js";
+import { BIAS_CONGRATS, performBiasPull, type BiasPullResult } from "../core/idols/biasPullService.js";
 import { deleteSetting, getSetting, setSetting } from "../core/settings/settingsService.js";
 import { BROADCASTER_SCOPES } from "./scopes.js";
 
@@ -190,7 +190,8 @@ export class RedemptionController {
     await this.say(channel, `${viewer} is pulling a bias...`);
     await betweenMessages?.();
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, revealAt - Date.now())));
-    await this.say(channel, `@${viewer} pulled ${result.text}!`);
+    const congrats = result.isBias ? ` ${BIAS_CONGRATS}` : "";
+    await this.say(channel, `@${viewer} pulled ${result.text}!${congrats}`);
   }
 
   // The portal's Test button: a pull shown on the overlay and announced in the

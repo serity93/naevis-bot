@@ -8,5 +8,7 @@ dist/
 .env.*
 !.env.example
 tokens/
+# Overlay gifs and clips: large, and not ours to redistribute.
+media/
 *.log
 .DS_Store

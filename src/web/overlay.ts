@@ -1,0 +1,71 @@
+import { timingSafeEqual } from "node:crypto";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { config } from "../config.js";
+import { overlayBus } from "../core/overlay/bus.js";
+
+const HEARTBEAT_MS = 15_000;
+
+function tokenMatches(given: unknown): boolean {
+  if (typeof given !== "string") return false;
+  const expected = Buffer.from(config.OVERLAY_TOKEN ?? "");
+  const actual = Buffer.from(given);
+  // timingSafeEqual throws on a length mismatch, and the length is not the
+  // secret part.
+  return expected.length > 0 && actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+async function requireOverlayToken(
+  request: FastifyRequest<{ Querystring: { token?: string } }>,
+  reply: FastifyReply,
+): Promise<FastifyReply | void> {
+  if (!tokenMatches(request.query.token)) {
+    return reply.code(401).send("Bad or missing overlay token.");
+  }
+}
+
+export function overlayUrl(): string {
+  return `${config.WEB_PUBLIC_URL}/overlay?token=${encodeURIComponent(config.OVERLAY_TOKEN ?? "")}`;
+}
+
+// The OBS browser source. The page is static; what makes it private is the
+// event stream, which needs the token.
+export function registerOverlayRoutes(app: FastifyInstance): void {
+  app.get<{ Querystring: { token?: string } }>(
+    "/overlay",
+    { preHandler: requireOverlayToken },
+    async (_request, reply) => {
+      return reply.header("Cache-Control", "no-store").sendFile("overlay/index.html");
+    },
+  );
+
+  // Server-sent events rather than a WebSocket: the overlay only ever listens,
+  // and EventSource reconnects by itself when the bot restarts.
+  app.get<{ Querystring: { token?: string } }>(
+    "/overlay/events",
+    { preHandler: requireOverlayToken },
+    async (request, reply) => {
+      reply.hijack();
+      const res = reply.raw;
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        // Stops a reverse proxy from buffering the stream into silence.
+        "X-Accel-Buffering": "no",
+      });
+      res.write("retry: 3000\n\n");
+
+      const unsubscribe = overlayBus.subscribe((event) => {
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+      });
+      // A comment line every so often, so idle proxies and OBS don't decide
+      // the connection is dead between pulls.
+      const heartbeat = setInterval(() => res.write(": ping\n\n"), HEARTBEAT_MS);
+
+      request.raw.on("close", () => {
+        clearInterval(heartbeat);
+        unsubscribe();
+      });
+    },
+  );
+}

@@ -59,9 +59,9 @@ unlinked users to run `/link` first.
   my list…** lists every pick for quick removal. Each pick is one idol in one
   act, so IZ\*ONE Chaewon and LE SSERAFIM Chaewon are separate picks.
 - `/biaslist [user]` (Discord) and `!biaslist [@name]` (Twitch) show a list
-  like `aespa Karina & Winter | LE SSERAFIM OT5 & Garam | SOLOISTS: IU`:
+  like `aespa Karina, Winter | LE SSERAFIM OT5, Garam | SOLOISTS: Taeyeon, IU`:
   groups A to Z, members oldest first (unknown birthdays last), soloists at
-  the end, split across messages when it's too long. Twitch stops after three
+  the end, also oldest first, split across messages when it's too long. Twitch stops after three
   messages and points to Discord for the rest.
 
 Only individual members are stored. "OT" is worked out when the list is

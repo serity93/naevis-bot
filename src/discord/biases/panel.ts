@@ -173,7 +173,8 @@ function currentMemberPage(draft: BiasDraft): PickOption[] {
 }
 
 // Picks in the order /biaslist shows them: groups A to Z, members oldest
-// first, soloists last. Keys that no longer match the idol data are dropped.
+// first, soloists last and oldest first. Keys that no longer match the idol
+// data are dropped.
 function pickEntries(draft: BiasDraft, keys: Iterable<string>): PickEntry[] {
   const entries: PickEntry[] = [];
   for (const key of keys) {
@@ -182,12 +183,13 @@ function pickEntries(draft: BiasDraft, keys: Iterable<string>): PickEntry[] {
     const member = act?.members.find((m) => m.idolId === idolId);
     if (act && member) entries.push({ key, act, member });
   }
-  return entries.sort(
-    (a, b) =>
-      Number(a.act.kind === "SOLO") - Number(b.act.kind === "SOLO") ||
-      compareNames(a.act.name, b.act.name) ||
-      compareSeniority(a.member, b.member),
-  );
+  return entries.sort((a, b) => {
+    const aSolo = a.act.kind === "SOLO";
+    const bSolo = b.act.kind === "SOLO";
+    if (aSolo !== bSolo) return aSolo ? 1 : -1;
+    if (aSolo) return compareSeniority(a.member, b.member) || compareNames(a.act.name, b.act.name);
+    return compareNames(a.act.name, b.act.name) || compareSeniority(a.member, b.member);
+  });
 }
 
 function pickLabel(entry: PickEntry): string {

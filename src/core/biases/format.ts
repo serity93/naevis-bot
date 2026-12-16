@@ -47,6 +47,11 @@ export function compareNames(a: string, b: string): number {
   return a.localeCompare(b, "en", { sensitivity: "base" });
 }
 
+const GROUP_SEPARATOR = " | ";
+// Between members of one group, and between soloists.
+const MEMBER_SEPARATOR = ", ";
+const SOLOIST_LABEL = "SOLOISTS: ";
+
 // How one group's picks read: "OT6" when every member the group has ever had
 // is picked, "OT5" (plus any former members picked) when every current member
 // is, and the names otherwise. An OT needs at least two people behind it, so
@@ -61,16 +66,16 @@ export function describeGroupPicks(act: BiasAct, pickedIds: ReadonlySet<string>,
   const current = act.members.filter((m) => m.current);
   if (current.length >= 2 && current.every((m) => pickedIds.has(m.idolId))) {
     const former = picked.filter((m) => !m.current);
-    return [`OT${current.length}`, ...names(former)].join(" & ");
+    return [`OT${current.length}`, ...names(former)].join(MEMBER_SEPARATOR);
   }
 
-  return names(picked).join(" & ");
+  return names(picked).join(MEMBER_SEPARATOR);
 }
 
 export interface BiasListParts {
-  // "aespa Karina & Winter", one per group, A to Z by group.
+  // "aespa Karina, Winter", one per group, A to Z by group.
   groups: string[];
-  // Solo act names, A to Z.
+  // Solo act names, oldest first.
   soloists: string[];
 }
 
@@ -89,30 +94,28 @@ export function buildBiasListParts(
   }
 
   const groups: { name: string; text: string }[] = [];
-  const soloists: string[] = [];
+  const soloists: { name: string; member: BiasActMember }[] = [];
   for (const act of acts) {
     const ids = pickedByAct.get(act.id);
-    if (!ids || !act.members.some((m) => ids.has(m.idolId))) continue;
+    const member = ids && act.members.find((m) => ids.has(m.idolId));
+    if (!ids || !member) continue;
     if (act.kind === "SOLO") {
-      soloists.push(act.name);
+      soloists.push({ name: act.name, member });
     } else {
       groups.push({ name: act.name, text: `${escape(act.name)} ${describeGroupPicks(act, ids, escape)}` });
     }
   }
 
   groups.sort((a, b) => compareNames(a.name, b.name));
-  soloists.sort(compareNames);
-  return { groups: groups.map((g) => g.text), soloists: soloists.map(escape) };
+  // A solo act's name can differ from the stage name, so that settles ties
+  // between same-day birthdays rather than the stage name alone.
+  soloists.sort((a, b) => compareSeniority(a.member, b.member) || compareNames(a.name, b.name));
+  return { groups: groups.map((g) => g.text), soloists: soloists.map((s) => escape(s.name)) };
 }
 
 export function isEmptyBiasList(parts: BiasListParts): boolean {
   return parts.groups.length === 0 && parts.soloists.length === 0;
 }
-
-const GROUP_SEPARATOR = " | ";
-const MEMBER_SEPARATOR = " & ";
-const SOLOIST_SEPARATOR = ", ";
-const SOLOIST_LABEL = "SOLOISTS: ";
 
 // Lays the list out as one or more messages of at most maxLength characters,
 // the first starting with the header. Breaks only between groups, or between
@@ -165,7 +168,7 @@ export function formatBiasMessages(header: string, parts: BiasListParts, maxLeng
       soloistsStarted = true;
       continue;
     }
-    if (append(name, SOLOIST_SEPARATOR)) continue;
+    if (append(name, MEMBER_SEPARATOR)) continue;
     flush();
     append(SOLOIST_LABEL + name, GROUP_SEPARATOR);
   }

@@ -16,8 +16,8 @@ function group(id: string, name: string, members: BiasActMember[], disbanded = f
   return { id, name, kind: "GROUP", disbanded, parentActName: null, members };
 }
 
-function solo(id: string, name: string, idolId: string): BiasAct {
-  return { id, name, kind: "SOLO", disbanded: false, parentActName: null, members: [member(idolId, null)] };
+function solo(id: string, name: string, idolId: string, birth: string | null = null): BiasAct {
+  return { id, name, kind: "SOLO", disbanded: false, parentActName: null, members: [member(idolId, birth)] };
 }
 
 const lesserafim = group("lsf", "LE SSERAFIM", [
@@ -40,7 +40,14 @@ const izone = group(
   ["A", "B", "C"].map((n) => member(n, null, false)),
   true,
 );
-const acts = [lesserafim, aespa, izone, solo("iu", "IU", "IU"), solo("ty", "Taeyeon", "Taeyeon")];
+const acts = [
+  lesserafim,
+  aespa,
+  izone,
+  solo("iu", "IU", "IU", "1993-05-16"),
+  solo("ty", "Taeyeon", "Taeyeon", "1989-03-09"),
+  solo("x", "Xin", "Xin"),
+];
 
 function picks(actId: string, ...idolIds: string[]): BiasPick[] {
   return idolIds.map((idolId) => ({ actId, idolId }));
@@ -48,15 +55,16 @@ function picks(actId: string, ...idolIds: string[]): BiasPick[] {
 
 const currentLsf = ["Sakura", "Chaewon", "Yunjin", "Kazuha", "Eunchae"];
 
-test("groups sort A to Z ignoring case, members oldest first, soloists last", () => {
+test("groups sort A to Z ignoring case, members and soloists oldest first, soloists last", () => {
   const parts = buildBiasListParts(acts, [
     ...picks("lsf", "Kazuha", "Sakura"),
     ...picks("aespa", "Winter", "Karina"),
     ...picks("ty", "Taeyeon"),
     ...picks("iu", "IU"),
+    ...picks("x", "Xin"),
   ]);
   assert.deepEqual(formatBiasMessages("Sean's biases: ", parts, 500), [
-    "Sean's biases: aespa Karina & Winter | LE SSERAFIM Sakura & Kazuha | SOLOISTS: IU, Taeyeon",
+    "Sean's biases: aespa Karina, Winter | LE SSERAFIM Sakura, Kazuha | SOLOISTS: Taeyeon, IU, Xin",
   ]);
 });
 
@@ -76,7 +84,7 @@ test("a group with no former members reads as one OT", () => {
 
 test("a disbanded group only collapses when everyone is picked", () => {
   assert.deepEqual(buildBiasListParts(acts, picks("izone", "A", "B", "C")).groups, ["IZ*ONE OT3"]);
-  assert.deepEqual(buildBiasListParts(acts, picks("izone", "A", "C")).groups, ["IZ*ONE A & C"]);
+  assert.deepEqual(buildBiasListParts(acts, picks("izone", "A", "C")).groups, ["IZ*ONE A, C"]);
 });
 
 test("current OT plus some of several former members", () => {
@@ -86,7 +94,7 @@ test("current OT plus some of several former members", () => {
     member("C", "1992-01-01", false),
     member("D", "1993-01-01", false),
   ]);
-  assert.deepEqual(buildBiasListParts([ex], picks("ex", "A", "B", "D")).groups, ["EX OT2 & D"]);
+  assert.deepEqual(buildBiasListParts([ex], picks("ex", "A", "B", "D")).groups, ["EX OT2, D"]);
 });
 
 test("never OT1", () => {
@@ -97,7 +105,7 @@ test("never OT1", () => {
 test("unknown birthdays sort after known ones", () => {
   const g = group("g", "G", [member("Zed", null), member("Amy", null), member("Old", "1990-01-01")]);
   // Two of three picked, so names rather than OT.
-  assert.deepEqual(buildBiasListParts([g], picks("g", "Zed", "Old")).groups, ["G Old & Zed"]);
+  assert.deepEqual(buildBiasListParts([g], picks("g", "Zed", "Old")).groups, ["G Old, Zed"]);
 });
 
 test("picks for idols no longer in the act are ignored", () => {

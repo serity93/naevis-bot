@@ -108,8 +108,24 @@ export async function redeemLinkCode(code: string, redeemingUserId: string): Pro
       data: { accountId: targetAccountId },
     });
 
+    // Picking biases needs a linked account, and a linked account can't merge
+    // again, so today the source never has any. Carried over anyway so that
+    // stays true by construction rather than by luck if that ever changes —
+    // deleting the source account would otherwise cascade them away.
+    const sourceBiases = await tx.bias.findMany({
+      where: { accountId: sourceAccountId },
+      select: { actId: true, idolId: true },
+    });
+    if (sourceBiases.length > 0) {
+      await tx.bias.createMany({
+        data: sourceBiases.map((b) => ({ ...b, accountId: targetAccountId })),
+        skipDuplicates: true,
+      });
+    }
+
     // Both sides' codes are spent now; the source account is empty of
-    // identities, so removing it cascades away nothing else of value.
+    // identities and its biases are copied, so removing it cascades away
+    // nothing else of value.
     await tx.accountLinkCode.deleteMany({
       where: { accountId: { in: [targetAccountId, sourceAccountId] } },
     });

@@ -281,6 +281,19 @@
       "name": "Star Magic",
       "parent": "ABS-CBN Corporation",
       "notes": "ABS-CBN's talent management arm"
+    },
+    {
+      "name": "OA",
+      "notes": "Jennie's own label (ODD ATELIER), founded November 2023 and announced 2023-12-24"
+    },
+    {
+      "name": "BLISSOO",
+      "nativeName": "블리수",
+      "notes": "Jisoo's own agency, launched 2024-02-21"
+    },
+    {
+      "name": "LLOUD",
+      "notes": "Lisa's own management company, announced 2024-02-08"
     }
   ],
   "idols": [
@@ -4771,6 +4784,68 @@
       "gender": "FEMALE",
       "nationalities": ["PH"],
       "aliases": ["Sheena Mae Manuel Catacutan", "Sheena Catacutan"]
+    },
+    {
+      "slug": "jisoo-1995",
+      "stageName": "Jisoo",
+      "nativeStageName": "지수",
+      "familyName": "Kim",
+      "givenName": "Ji-soo",
+      "nativeFamilyName": "김",
+      "nativeGivenName": "지수",
+      "birthDate": "1995-01-03",
+      "birthCity": "Gunpo",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Kim Jisoo"],
+      "notes": "CHECK: birth city (most sources say Gunpo, Gyeonggi; some say Seoul)"
+    },
+    {
+      "slug": "jennie-1996",
+      "stageName": "Jennie",
+      "nativeStageName": "제니",
+      "familyName": "Kim",
+      "givenName": "Jennie",
+      "nativeFamilyName": "김",
+      "nativeGivenName": "제니",
+      "birthDate": "1996-01-16",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Kim Jennie", "Jennie Kim"],
+      "notes": "Raised partly in Auckland, New Zealand"
+    },
+    {
+      "slug": "rose-1997",
+      "stageName": "Rosé",
+      "nativeStageName": "로제",
+      "familyName": "Park",
+      "givenName": "Chae-young",
+      "nativeFamilyName": "박",
+      "nativeGivenName": "채영",
+      "birthDate": "1997-02-11",
+      "birthCity": "Auckland",
+      "birthCountry": "NZ",
+      "gender": "FEMALE",
+      "nationalities": ["NZ", "KR"],
+      "aliases": ["Rose", "Roseanne Park", "Park Chaeyoung"],
+      "notes": "Raised in Melbourne, Australia. CHECK: nationalities (most sources say New Zealand and South Korea)"
+    },
+    {
+      "slug": "lisa-1997",
+      "stageName": "Lisa",
+      "nativeStageName": "리사",
+      "familyName": "Manobal",
+      "givenName": "Lalisa",
+      "birthDate": "1997-03-27",
+      "birthCity": "Buriram",
+      "birthCountry": "TH",
+      "gender": "FEMALE",
+      "nationalities": ["TH"],
+      "aliases": ["Lalisa Manobal", "Lalisa Manoban", "Pranpriya Manobal"],
+      "notes": "Born Pranpriya Manobal; legally changed her name to Lalisa. CHECK: birth city (Buriram Province; one source says Bangkok)"
     }
   ],
   "acts": [
@@ -8776,6 +8851,146 @@
         {
           "idol": "sheena-2004",
           "joinDate": "2021-06-11"
+        }
+      ]
+    },
+    {
+      "slug": "blackpink",
+      "kind": "GROUP",
+      "name": "BLACKPINK",
+      "nativeName": "블랙핑크",
+      "debutDate": "2016-08-08",
+      "aliases": ["BLΛƆKPIИK", "Black Pink"],
+      "companies": [
+        {
+          "company": "YG Entertainment",
+          "startDate": "2016-08-08",
+          "notes": "Group activities only from the December 2023 renewal. CHECK: YG's Q3 2026 filing (2026-11-16) left BLACKPINK off its exclusive-contract list; YG says group activities are under discussion"
+        }
+      ],
+      "members": [
+        {
+          "idol": "jisoo-1995",
+          "joinDate": "2016-08-08"
+        },
+        {
+          "idol": "jennie-1996",
+          "joinDate": "2016-08-08"
+        },
+        {
+          "idol": "rose-1997",
+          "joinDate": "2016-08-08"
+        },
+        {
+          "idol": "lisa-1997",
+          "joinDate": "2016-08-08"
+        }
+      ]
+    },
+    {
+      "slug": "jisoo-solo",
+      "kind": "SOLO",
+      "name": "JISOO",
+      "nativeName": "지수",
+      "debutDate": "2023-03-31",
+      "notes": "Debuted with single album 'ME' ('Flower')",
+      "companies": [
+        {
+          "company": "YG Entertainment",
+          "startDate": "2023-03-31",
+          "endDate": "2023-12-31",
+          "notes": "CHECK: end date; YG renewed BLACKPINK's group contract in December 2023 but said on 2023-12-29 it would not sign the members individually"
+        },
+        {
+          "company": "BLISSOO",
+          "startDate": "2024-02-21"
+        }
+      ],
+      "members": [
+        {
+          "idol": "jisoo-1995",
+          "joinDate": "2023-03-31"
+        }
+      ]
+    },
+    {
+      "slug": "jennie-solo",
+      "kind": "SOLO",
+      "name": "JENNIE",
+      "nativeName": "제니",
+      "debutDate": "2018-11-12",
+      "notes": "Debuted with 'SOLO'",
+      "companies": [
+        {
+          "company": "YG Entertainment",
+          "startDate": "2018-11-12",
+          "endDate": "2023-12-31",
+          "notes": "CHECK: end date; YG renewed BLACKPINK's group contract in December 2023 but said on 2023-12-29 it would not sign the members individually"
+        },
+        {
+          "company": "OA",
+          "startDate": "2023-12-24",
+          "notes": "CHECK: start date (date the label was announced; founded November 2023)"
+        }
+      ],
+      "members": [
+        {
+          "idol": "jennie-1996",
+          "joinDate": "2018-11-12"
+        }
+      ]
+    },
+    {
+      "slug": "rose-solo",
+      "kind": "SOLO",
+      "name": "ROSÉ",
+      "nativeName": "로제",
+      "debutDate": "2021-03-12",
+      "aliases": ["ROSE"],
+      "notes": "Debuted with single album 'R' ('On the Ground'); signed with Atlantic Records in the US in September 2024",
+      "companies": [
+        {
+          "company": "YG Entertainment",
+          "startDate": "2021-03-12",
+          "endDate": "2023-12-31",
+          "notes": "CHECK: end date; YG renewed BLACKPINK's group contract in December 2023 but said on 2023-12-29 it would not sign the members individually"
+        },
+        {
+          "company": "The Black Label",
+          "startDate": "2024-06-18"
+        }
+      ],
+      "members": [
+        {
+          "idol": "rose-1997",
+          "joinDate": "2021-03-12"
+        }
+      ]
+    },
+    {
+      "slug": "lisa-solo",
+      "kind": "SOLO",
+      "name": "LISA",
+      "nativeName": "리사",
+      "debutDate": "2021-09-10",
+      "aliases": ["LALISA"],
+      "notes": "Debuted with single album 'LALISA'",
+      "companies": [
+        {
+          "company": "YG Entertainment",
+          "startDate": "2021-09-10",
+          "endDate": "2023-12-31",
+          "notes": "CHECK: end date; YG renewed BLACKPINK's group contract in December 2023 but said on 2023-12-29 it would not sign the members individually"
+        },
+        {
+          "company": "LLOUD",
+          "startDate": "2024-02-08"
+        }
+      ],
+      "members": [
+        {
+          "idol": "lisa-1997",
+          "joinDate": "2021-09-10"
         }
       ]
     }

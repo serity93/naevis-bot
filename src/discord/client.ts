@@ -6,6 +6,7 @@ import { discordCommandMap } from "./registry.js";
 import { maybeHandleAiChat } from "./aiChat.js";
 import { CUSTOM_ID_PREFIX, handleReactionRoleInteraction } from "./reactionRoles/panel.js";
 import { handleReactionChange } from "./reactionRoles/reactions.js";
+import { BIAS_CUSTOM_ID_PREFIX, handleBiasInteraction } from "./biases/panel.js";
 import { handleMemberAdd, handleMemberUpdate, warmAutoRoleGuilds } from "./autoRole.js";
 
 export function createDiscordClient() {
@@ -106,6 +107,16 @@ export function createDiscordClient() {
         await handleReactionRoleInteraction(interaction);
       } catch (err) {
         logger.error({ err, customId: interaction.customId }, "Error handling reaction-role interaction");
+        await replyWithError(interaction, "Something went wrong handling that.");
+      }
+      return;
+    }
+
+    if (interaction.isMessageComponent() && interaction.customId.startsWith(BIAS_CUSTOM_ID_PREFIX)) {
+      try {
+        await handleBiasInteraction(interaction);
+      } catch (err) {
+        logger.error({ err, customId: interaction.customId }, "Error handling bias editor interaction");
         await replyWithError(interaction, "Something went wrong handling that.");
       }
       return;

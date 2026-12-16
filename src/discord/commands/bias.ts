@@ -7,6 +7,7 @@ import {
   isAccountLinked,
   loadBiasActs,
   renderBiasList,
+  renderSharedBiasList,
 } from "../../core/biases/biasService.js";
 import { createBiasDraft } from "../biases/drafts.js";
 import { renderBiasPanel } from "../biases/panel.js";
@@ -114,4 +115,69 @@ export const biaslist: DiscordCommand = {
   },
 };
 
-export const biasCommands: DiscordCommand[] = [bias, biaslist];
+export const sharedbiases: DiscordCommand = {
+  data: new SlashCommandBuilder()
+    .setName("sharedbiases")
+    .setDescription("Show the biases you share with someone.")
+    .addUserOption((o) =>
+      o.setName(USER_OPTION).setDescription("Who to compare biases with.").setRequired(true),
+    ),
+  async execute(interaction) {
+    const tagged = interaction.options.getUser(USER_OPTION, true);
+    const name = escapeMarkdown(displayNameOf(interaction.member, interaction.user));
+    const taggedName = escapeMarkdown(displayNameOf(interaction.options.getMember(USER_OPTION), tagged));
+
+    if (tagged.id === interaction.user.id) {
+      await interaction.reply({
+        content: `${name}, tag someone else to compare biases with!`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const identity = await recordUserSeen("DISCORD", interaction.user.id, interaction.user.username);
+    if (!(await isAccountLinked(identity.accountId))) {
+      await interaction.reply({ content: LINK_FIRST, flags: MessageFlags.Ephemeral });
+      return;
+    }
+
+    const result = await renderSharedBiasList(
+      identity.accountId,
+      await findLinkedAccountId("DISCORD", tagged.id),
+      {
+        header: `${name} and ${taggedName} share these biases: `,
+        footer: " :D",
+        maxLength: MAX_MESSAGE_LENGTH,
+        escape: escapeMarkdown,
+      },
+    );
+
+    // Names only, never pings, as with /biaslist.
+    const allowedMentions = { parse: [] };
+    switch (result.status) {
+      case "SELF_EMPTY":
+        await interaction.reply({
+          content: `${name}, you have not picked any biases yet! Pick some with \`/bias\`.`,
+          flags: MessageFlags.Ephemeral,
+        });
+        return;
+      case "OTHER_EMPTY":
+        await interaction.reply({ content: `${taggedName} has not registered any biases yet!`, allowedMentions });
+        return;
+      case "NONE_SHARED":
+        await interaction.reply({
+          content: `${name} and ${taggedName} have no shared biases. :(`,
+          allowedMentions,
+        });
+        return;
+      case "SHARED": {
+        const [first, ...rest] = result.messages;
+        await interaction.reply({ content: first, allowedMentions });
+        for (const content of rest) await interaction.followUp({ content, allowedMentions });
+        return;
+      }
+    }
+  },
+};
+
+export const biasCommands: DiscordCommand[] = [bias, biaslist, sharedbiases];

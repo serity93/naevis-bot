@@ -29,6 +29,13 @@ export function biasKey(pick: BiasPick): string {
   return `${pick.actId}:${pick.idolId}`;
 }
 
+// The picks both lists hold: the same idol in the same act. The same idol in
+// two different acts (IZ*ONE Chaewon, LE SSERAFIM Chaewon) isn't shared.
+export function sharedBiasPicks(a: readonly BiasPick[], b: readonly BiasPick[]): BiasPick[] {
+  const keys = new Set(b.map(biasKey));
+  return a.filter((pick) => keys.has(biasKey(pick)));
+}
+
 // Oldest first. An unknown birthday can't be placed, so those go last, and
 // the stage name settles ties so the order is the same every time.
 export function compareSeniority(a: BiasActMember, b: BiasActMember): number {

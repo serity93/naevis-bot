@@ -7,9 +7,8 @@ import { formatPull, pullRandomIdol, type IdolPull } from "./pullService.js";
 
 export interface BiasPullRequest {
   source: "REDEEM" | "TEST";
-  // The viewer who redeemed, or the admin running a full test from the
-  // portal. Absent for the overlay-only test button.
-  twitchUser?: { id: string; displayName: string };
+  // The viewer who redeemed, or the admin running a test from the portal.
+  twitchUser: { id: string; displayName: string };
   // The channel point redemption id, which makes a redelivered EventSub
   // notification a no-op.
   redemptionId?: string;
@@ -56,9 +55,7 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
   }
 
   const media = await pickMedia(pull.idolId, pull.actId);
-  const user = request.twitchUser
-    ? await recordUserSeen("TWITCH", request.twitchUser.id, request.twitchUser.displayName)
-    : null;
+  const user = await recordUserSeen("TWITCH", request.twitchUser.id, request.twitchUser.displayName);
 
   try {
     await prisma.idolPull.create({
@@ -66,7 +63,7 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
         idolId: pull.idolId,
         actId: pull.actId,
         mediaId: media?.id ?? null,
-        userId: user?.id ?? null,
+        userId: user.id,
         source: request.source,
         redemptionId: request.redemptionId ?? null,
       },
@@ -81,7 +78,7 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
   overlayBus.publish({
     type: "pull",
     text,
-    pulledBy: request.twitchUser?.displayName ?? null,
+    pulledBy: request.twitchUser.displayName,
     mediaUrl: media ? mediaUrl(media.path) : null,
     mimeType: media?.mimeType ?? null,
     ...PULL_TIMING,

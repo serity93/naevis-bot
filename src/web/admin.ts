@@ -2,7 +2,6 @@ import type { FastifyInstance } from "fastify";
 import { config } from "../config.js";
 import { prisma } from "../db/client.js";
 import { logger } from "../logger.js";
-import { performBiasPull } from "../core/idols/biasPullService.js";
 import { syncMediaFolder, type MediaSyncResult } from "../core/idols/mediaService.js";
 import { overlayBus } from "../core/overlay/bus.js";
 import type { TwitchBot } from "../twitch/client.js";
@@ -160,11 +159,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
           <p>Add this as a Browser source in OBS (1920×1080, transparent by default):</p>
           <input class="copy" readonly value="${overlayUrl()}" onclick="this.select()" />
           <form method="post" action="/admin/test-pull">
-            <button type="submit">Test pull</button>
-            <span class="hint">Shows a pull on every open overlay. No chat message, no points.</span>
-          </form>
-          <form method="post" action="/admin/test-pull-full">
-            <button type="submit">Full test pull</button>
+            <button type="submit">Test</button>
             <span class="hint">
               Like a redemption, credited to you: shown on the overlay and announced in
               ${redemptions?.broadcasterLogin ?? config.TWITCH_CHANNELS[0]}'s chat. No points.
@@ -196,23 +191,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     return reply.type("text/html").header("Cache-Control", "no-store").send(page("Admin", body));
   });
 
-  app.post("/admin/test-pull", { preHandler: requireAdmin }, async (_request, reply) => {
-    const result = await performBiasPull({ source: "TEST" });
-    if (result.status === "no_idols") return reply.redirect(back({ err: "No idols imported yet." }));
-    if (result.status === "no_media")
-      return reply.redirect(back({ err: "No idol has a gif yet. Add some and sync the media folder." }));
-    if (result.status !== "pulled") return reply.redirect(back({}));
-    const shown = overlayBus.connectedCount();
-    return reply.redirect(
-      back({
-        msg: `Pulled ${result.text}. ${
-          shown === 0 ? "No overlay is open to show it." : `Sent to ${shown} overlay(s).`
-        }`,
-      }),
-    );
-  });
-
-  app.post("/admin/test-pull-full", { preHandler: requireAdmin }, async (request, reply) => {
+  app.post("/admin/test-pull", { preHandler: requireAdmin }, async (request, reply) => {
     const twitch = deps.twitch;
     if (!twitch)
       return reply.redirect(back({ err: "The Twitch bot isn't running, so chat can't be tested." }));

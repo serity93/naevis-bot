@@ -14,7 +14,7 @@ export const PULL_TIMING = {
 export interface OverlayPullEvent {
   type: "pull";
   text: string; // formatPull(), e.g. "LE SSERAFIM Chaewon"
-  pulledBy: string | null; // null for the portal's test button
+  pulledBy: string; // the viewer, or the admin for a portal test
   mediaUrl: string | null; // null shows a text-only card
   mimeType: string | null;
   drumrollMs: number;

@@ -410,10 +410,9 @@ needs that HTTPS address: Twitch only accepts plain `http` redirects for
 6. **OBS.** On the streaming PC, add a **Browser** source with the overlay URL
    shown on the admin page, at 1920×1080. The page is transparent. Tick
    **Control audio via OBS** so the drum roll and fanfare show up in OBS's
-   mixer. Use the **Test pull** button to check it, which costs no points and
-   posts nothing in chat. **Full test pull** runs the whole thing the way a
-   redemption would, credited to you and without a reward or points: it
-   announces the pull and its result in the streamer's chat.
+   mixer. Use the **Test** button to check it: it runs a pull the way a
+   redemption would, credited to you and without a reward or points, so it
+   also posts the pull and its result in the streamer's chat.
 
 **What a pull looks like.** "<viewer> is pulling a bias..." appears and
 shakes harder and harder over a 3.5-second drum roll. At the end of the roll

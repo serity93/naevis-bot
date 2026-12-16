@@ -107,7 +107,7 @@
   }
 
   async function show(event) {
-    // The portal's test button has no viewer behind it.
+    // Every pull names who made it; this is only a fallback.
     const name = event.pulledBy || "Someone";
 
     // Start loading the gif now, so it's ready by the time it's revealed.

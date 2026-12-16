@@ -55,7 +55,7 @@ export async function pullRandomIdol(options: { withMedia?: boolean } = {}): Pro
 }
 
 // The same pull, limited to idol-in-act pairs with at least one enabled gif or
-// clip, for the portal's test that shows the whole feature. Uniform over pairs,
+// clip, for the bias pull, so every pull shows one. Uniform over pairs,
 // not files, so an idol with six gifs is no likelier than one with one.
 async function pullRandomIdolWithMedia(): Promise<IdolPull | null> {
   const pairs = await prisma.idolMedia.findMany({

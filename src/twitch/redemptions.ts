@@ -193,7 +193,7 @@ export class RedemptionController {
     await this.say(channel, `@${viewer} pulled ${result.text}!`);
   }
 
-  // The portal's full test: a pull shown on the overlay and announced in the
+  // The portal's Test button: a pull shown on the overlay and announced in the
   // streamer's chat just like a redemption,
   // credited to the admin who pressed it. No reward or points are involved, so
   // it works before the reward exists. The result message is sent in the

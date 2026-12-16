@@ -10,8 +10,6 @@ export interface BiasPullRequest {
   // The viewer who redeemed, or the admin running a full test from the
   // portal. Absent for the overlay-only test button.
   twitchUser?: { id: string; displayName: string };
-  // Only pull an idol who has a gif or clip, so a test shows the whole thing.
-  requireMedia?: boolean;
   // The channel point redemption id, which makes a redelivered EventSub
   // notification a no-op.
   redemptionId?: string;
@@ -22,13 +20,12 @@ export type BiasPullResult =
       status: "pulled";
       pull: IdolPull;
       text: string;
-      hasMedia: boolean;
       // How long until the overlay reveals this pull, after its drum roll and
       // any pulls queued ahead of it. Announce it in chat no sooner.
       revealInMs: number;
     }
   | { status: "no_idols" }
-  // Only with requireMedia: idols exist, but none has an enabled file.
+  // Idols exist, but none has an enabled gif or clip yet.
   | { status: "no_media" }
   | { status: "duplicate" };
 
@@ -51,10 +48,11 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
     if (seen) return { status: "duplicate" };
   }
 
-  const pull = await pullRandomIdol({ withMedia: request.requireMedia });
+  // Only idols with a gif or clip can be pulled, so every pull shows one. The
+  // pool grows as files are added and synced.
+  const pull = await pullRandomIdol({ withMedia: true });
   if (!pull) {
-    if (request.requireMedia && (await prisma.actMembership.count()) > 0) return { status: "no_media" };
-    return { status: "no_idols" };
+    return (await prisma.actMembership.count()) > 0 ? { status: "no_media" } : { status: "no_idols" };
   }
 
   const media = await pickMedia(pull.idolId, pull.actId);
@@ -89,5 +87,5 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
     ...PULL_TIMING,
   });
 
-  return { status: "pulled", pull, text, hasMedia: media !== null, revealInMs };
+  return { status: "pulled", pull, text, revealInMs };
 }

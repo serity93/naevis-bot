@@ -161,13 +161,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
           <input class="copy" readonly value="${overlayUrl()}" onclick="this.select()" />
           <form method="post" action="/admin/test-pull">
             <button type="submit">Test pull</button>
-            <span class="hint">Shows a random pull on every open overlay. No chat message, no points.</span>
+            <span class="hint">Shows a pull on every open overlay. No chat message, no points.</span>
           </form>
           <form method="post" action="/admin/test-pull-full">
             <button type="submit">Full test pull</button>
             <span class="hint">
-              Like a redemption, credited to you: always an idol with a gif, shown on the overlay and
-              announced in ${redemptions?.broadcasterLogin ?? config.TWITCH_CHANNELS[0]}'s chat. No points.
+              Like a redemption, credited to you: shown on the overlay and announced in
+              ${redemptions?.broadcasterLogin ?? config.TWITCH_CHANNELS[0]}'s chat. No points.
             </span>
           </form>
         </section>
@@ -181,7 +181,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
           <h2>Media</h2>
           <p>
             ${coverage.files} files. ${coverage.covered} of ${coverage.pullable} pullable idols have at least
-            one; the rest show a text card.
+            one, and only those can be pulled.
           </p>
           <p class="hint">
             Put files in <code>media/gifs/&lt;actSlug&gt;/&lt;idolSlug&gt;/</code>, then sync.
@@ -199,11 +199,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
   app.post("/admin/test-pull", { preHandler: requireAdmin }, async (_request, reply) => {
     const result = await performBiasPull({ source: "TEST" });
     if (result.status === "no_idols") return reply.redirect(back({ err: "No idols imported yet." }));
+    if (result.status === "no_media")
+      return reply.redirect(back({ err: "No idol has a gif yet. Add some and sync the media folder." }));
     if (result.status !== "pulled") return reply.redirect(back({}));
     const shown = overlayBus.connectedCount();
     return reply.redirect(
       back({
-        msg: `Pulled ${result.text}${result.hasMedia ? "" : " (no media yet)"}. ${
+        msg: `Pulled ${result.text}. ${
           shown === 0 ? "No overlay is open to show it." : `Sent to ${shown} overlay(s).`
         }`,
       }),

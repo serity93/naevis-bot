@@ -161,8 +161,11 @@ export class RedemptionController {
         );
         return;
       case "no_media":
-        // Only a test asks for media, but the switch should still be total.
         await this.settle(event, "CANCELED");
+        await this.say(
+          event.broadcasterName,
+          `@${viewer} no idols have gifs yet, so your points were refunded.`,
+        );
         return;
       case "pulled":
         // Sent only once the pull has worked, so it's never followed by a
@@ -190,8 +193,8 @@ export class RedemptionController {
     await this.say(channel, `@${viewer} pulled ${result.text}!`);
   }
 
-  // The portal's full test: a pull that always has a gif, shown on the
-  // overlay and announced in the streamer's chat just like a redemption,
+  // The portal's full test: a pull shown on the overlay and announced in the
+  // streamer's chat just like a redemption,
   // credited to the admin who pressed it. No reward or points are involved, so
   // it works before the reward exists. The result message is sent in the
   // background, after the reveal; this returns once the first one is sent.
@@ -207,7 +210,6 @@ export class RedemptionController {
     const result = await performBiasPull({
       source: "TEST",
       twitchUser: { id: admin.userId, displayName: viewer },
-      requireMedia: true,
     });
     if (result.status === "pulled") {
       let firstSent!: () => void;

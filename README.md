@@ -404,17 +404,16 @@ needs that HTTPS address: Twitch only accepts plain `http` redirects for
 5. **The reward.** Open `<WEB_PUBLIC_URL>/admin`, sign in, and create the
    reward there with a title and cost. It has to be created by the bot:
    Twitch only lets the app that made a reward mark redemptions fulfilled, or
-   refund them. A redemption that can't pull (no idols imported, or an error)
-   is refunded automatically.
+   refund them. A redemption that can't pull (no idols imported, no idol with a
+   gif yet, or an error) is refunded automatically.
 
 6. **OBS.** On the streaming PC, add a **Browser** source with the overlay URL
    shown on the admin page, at 1920×1080. The page is transparent. Tick
    **Control audio via OBS** so the drum roll and fanfare show up in OBS's
    mixer. Use the **Test pull** button to check it, which costs no points and
    posts nothing in chat. **Full test pull** runs the whole thing the way a
-   redemption would, credited to you and without a reward or points: it only
-   pulls idols that have a gif, and announces the pull and its result in the
-   streamer's chat.
+   redemption would, credited to you and without a reward or points: it
+   announces the pull and its result in the streamer's chat.
 
 **What a pull looks like.** "<viewer> is pulling a bias..." appears and
 shakes harder and harder over a 3.5-second drum roll. At the end of the roll
@@ -426,7 +425,8 @@ at a time. The timings are in `PULL_TIMING` in `src/core/overlay/bus.ts`.
 In chat, the bot posts "<viewer> is pulling a bias..." as soon as the pull is
 made, then "@<viewer> pulled <act> <name>!" once the overlay reveals it, so
 chat doesn't spoil the drum roll. A pull that can't happen (no idols
-imported, or an error) gets a refund message instead of either of these.
+imported, no idol with a gif yet, or an error) gets a refund message instead
+of either of these.
 
 **Sounds.** Both sounds are synthesized in the browser, so there's nothing to
 download. To use your own instead, put `drumroll.mp3` and/or `celebrate.mp3`
@@ -439,8 +439,8 @@ The bot creates `media/gifs/` and `media/sounds/` when it starts. GIF, WebP,
 WebM and MP4 work. WebM or MP4 are much smaller than GIF for the same clip, and
 look better. File names are up to you. Then press **Sync media folder** on
 the admin page, which also runs on every start. The page lists folders that
-don't match an idol in that act, so a typo doesn't go unnoticed. An idol with
-no files yet gets a text-only card. Deleting a file disables it at the next
+don't match an idol in that act, so a typo doesn't go unnoticed. Only idols with
+at least one file can be pulled, so the pool grows as you add files. Deleting a file disables it at the next
 sync. `media/` is not committed to git.
 
 For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`

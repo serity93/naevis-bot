@@ -11,6 +11,12 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   ".mp4": "video/mp4",
 };
 
+// MEDIA_DIR holds the overlay's files in two folders:
+//   gifs/<actSlug>/<idolSlug>/<file>   gifs and clips, read by the media sync
+//   sounds/                            optional replacements for its sounds
+export const GIFS_FOLDER = "gifs";
+export const SOUNDS_FOLDER = "sounds";
+
 export function mediaRoot(): string {
   return path.resolve(config.MEDIA_DIR);
 }
@@ -19,11 +25,11 @@ export interface MediaSyncResult {
   added: number;
   reenabled: number;
   disabled: number;
-  // "<actSlug>/<idolSlug>" folders that don't name an idol in that act, so a
-  // typo shows up in the portal instead of a gif silently never playing.
+  // "<actSlug>/<idolSlug>" folders under gifs/ that don't name an idol in that
+  // act, so a typo shows up in the portal instead of a gif silently never
+  // playing.
   unmatchedFolders: string[];
-  // Files directly in an act or idol folder at the wrong depth, or with a type
-  // the overlay can't play.
+  // Files in an idol's folder with a type the overlay can't play.
   skippedFiles: string[];
 }
 
@@ -35,13 +41,14 @@ async function listDirectories(dir: string): Promise<string[]> {
   return entries.filter((e) => e.isDirectory()).map((e) => e.name);
 }
 
-// Brings IdolMedia in line with MEDIA_DIR/<actSlug>/<idolSlug>/<file>. The
-// folders are the source of truth: a new file gets a row, a row whose file has
-// gone is disabled (not deleted, so pull history keeps pointing at it), and a
-// file that comes back is re-enabled. When the review page arrives and can
+// Brings IdolMedia in line with MEDIA_DIR/gifs/<actSlug>/<idolSlug>/<file>.
+// The folders are the source of truth: a new file gets a row, a row whose file
+// has gone is disabled (not deleted, so pull history keeps pointing at it), and
+// a file that comes back is re-enabled. When the review page arrives and can
 // disable a gif on purpose, this needs to tell the two kinds of disabled apart.
+// IdolMedia.path stays relative to MEDIA_DIR, so it includes the "gifs/".
 export async function syncMediaFolder(): Promise<MediaSyncResult> {
-  const root = mediaRoot();
+  const root = path.join(mediaRoot(), GIFS_FOLDER);
   const result: MediaSyncResult = {
     added: 0,
     reenabled: 0,
@@ -71,13 +78,12 @@ export async function syncMediaFolder(): Promise<MediaSyncResult> {
       const entries = await readdir(path.join(root, actSlug, idolSlug), { withFileTypes: true });
       for (const entry of entries) {
         if (!entry.isFile()) continue;
-        const relative = `${folder}/${entry.name}`;
         const mimeType = MIME_BY_EXTENSION[path.extname(entry.name).toLowerCase()];
         if (!mimeType) {
-          result.skippedFiles.push(relative);
+          result.skippedFiles.push(`${folder}/${entry.name}`);
           continue;
         }
-        found.set(relative, { ...pair, mimeType });
+        found.set(`${GIFS_FOLDER}/${folder}/${entry.name}`, { ...pair, mimeType });
       }
     }
   }

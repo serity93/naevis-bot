@@ -408,14 +408,29 @@ needs that HTTPS address: Twitch only accepts plain `http` redirects for
    is refunded automatically.
 
 6. **OBS.** On the streaming PC, add a **Browser** source with the overlay URL
-   shown on the admin page, at 1920×1080. The page is transparent, and pulls
-   queue up and play one at a time. Add `&duration=10` to the URL to keep
-   each card up for 10 seconds instead of 8. Use the **Test pull** button to
-   check it, which costs no points and posts nothing in chat.
+   shown on the admin page, at 1920×1080. The page is transparent. Tick
+   **Control audio via OBS** so the drum roll and fanfare show up in OBS's
+   mixer. Use the **Test pull** button to check it, which costs no points and
+   posts nothing in chat.
 
-**Gifs.** Put files in `media/<actSlug>/<idolSlug>/`, using the slugs from the
-idol import, e.g. `media/le-sserafim/chaewon-2000/stage-01.webm`. GIF, WebP, WebM
-and MP4 work. WebM or MP4 are much smaller than GIF for the same clip, and
+**What a pull looks like.** "<viewer> is pulling a bias..." appears and
+shakes harder and harder over a 3.5-second drum roll. At the end of the roll
+it's replaced by the idol card: "<viewer> has pulled", the gif, and the act
+and name in large bold text, popping in with a cymbal crash, a fanfare and a
+burst of confetti. The card stays up for 7 seconds. Pulls queue and play one
+at a time. The bot holds back its chat announcement until the pull is
+revealed on the overlay, so chat doesn't spoil the drum roll. The timings are
+in `PULL_TIMING` in `src/core/overlay/bus.ts`.
+
+**Sounds.** Both sounds are synthesized in the browser, so there's nothing to
+download. To use your own instead, put `drumroll.mp3` and/or `celebrate.mp3`
+in `media/sounds/` and reload the OBS source. The drum roll is cut off at the
+reveal, so a file of about 3.5 seconds fits best.
+
+**Gifs.** Put files in `media/gifs/<actSlug>/<idolSlug>/`, using the slugs
+from the idol import, e.g. `media/gifs/le-sserafim/chaewon-2000/stage-01.webm`.
+The bot creates `media/gifs/` and `media/sounds/` when it starts. GIF, WebP,
+WebM and MP4 work. WebM or MP4 are much smaller than GIF for the same clip, and
 look better. File names are up to you. Then press **Sync media folder** on
 the admin page, which also runs on every start. The page lists folders that
 don't match an idol in that act, so a typo doesn't go unnoticed. An idol with

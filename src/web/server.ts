@@ -6,7 +6,7 @@ import fastifyFormbody from "@fastify/formbody";
 import fastifyStatic from "@fastify/static";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
-import { mediaRoot, syncMediaFolder } from "../core/idols/mediaService.js";
+import { GIFS_FOLDER, mediaRoot, SOUNDS_FOLDER, syncMediaFolder } from "../core/idols/mediaService.js";
 import type { TwitchBot } from "../twitch/client.js";
 import { registerAdminRoutes, type AdminDeps } from "./admin.js";
 import { registerAuthRoutes } from "./auth.js";
@@ -22,9 +22,12 @@ export async function startWebServer(twitch: TwitchBot | null): Promise<WebServe
   const deps: AdminDeps = { twitch, lastSync: null };
 
   // @fastify/static refuses a root that doesn't exist, and a fresh checkout or
-  // volume has no media folder yet.
+  // volume has no media folder yet. The two subfolders are made too, so it's
+  // clear where files go.
   const media = mediaRoot();
-  mkdirSync(media, { recursive: true });
+  for (const folder of [GIFS_FOLDER, SOUNDS_FOLDER]) {
+    mkdirSync(path.join(media, folder), { recursive: true });
+  }
 
   // Startup sync, so files copied in while the bot was down are picked up
   // without a trip to the portal. A failure here only costs the gifs.

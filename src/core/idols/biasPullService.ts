@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db/client.js";
-import { overlayBus } from "../overlay/bus.js";
+import { overlayBus, PULL_TIMING } from "../overlay/bus.js";
 import { recordUserSeen } from "../users/userService.js";
 import { mediaUrl, pickMedia } from "./mediaService.js";
 import { formatPull, pullRandomIdol, type IdolPull } from "./pullService.js";
@@ -15,7 +15,15 @@ export interface BiasPullRequest {
 }
 
 export type BiasPullResult =
-  | { status: "pulled"; pull: IdolPull; text: string; hasMedia: boolean }
+  | {
+      status: "pulled";
+      pull: IdolPull;
+      text: string;
+      hasMedia: boolean;
+      // How long until the overlay reveals this pull, after its drum roll and
+      // any pulls queued ahead of it. Announce it in chat no sooner.
+      revealInMs: number;
+    }
   | { status: "no_idols" }
   | { status: "duplicate" };
 
@@ -63,13 +71,15 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
   }
 
   const text = formatPull(pull);
+  const revealInMs = overlayBus.reserveReveal();
   overlayBus.publish({
     type: "pull",
     text,
     pulledBy: request.twitchUser?.displayName ?? null,
     mediaUrl: media ? mediaUrl(media.path) : null,
     mimeType: media?.mimeType ?? null,
+    ...PULL_TIMING,
   });
 
-  return { status: "pulled", pull, text, hasMedia: media !== null };
+  return { status: "pulled", pull, text, hasMedia: media !== null, revealInMs };
 }

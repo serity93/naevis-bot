@@ -1,9 +1,19 @@
 import { timingSafeEqual } from "node:crypto";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.js";
+import { mediaRoot, mediaUrl, SOUNDS_FOLDER } from "../core/idols/mediaService.js";
 import { overlayBus } from "../core/overlay/bus.js";
 
 const HEARTBEAT_MS = 15_000;
+
+// Optional replacements for the overlay's synthesized sounds, in
+// MEDIA_DIR/sounds/. Paths relative to MEDIA_DIR.
+const SOUND_FILES = {
+  drumroll: `${SOUNDS_FOLDER}/drumroll.mp3`,
+  celebrate: `${SOUNDS_FOLDER}/celebrate.mp3`,
+} as const;
 
 function tokenMatches(given: unknown): boolean {
   if (typeof given !== "string") return false;
@@ -35,6 +45,22 @@ export function registerOverlayRoutes(app: FastifyInstance): void {
     { preHandler: requireOverlayToken },
     async (_request, reply) => {
       return reply.header("Cache-Control", "no-store").sendFile("overlay/index.html");
+    },
+  );
+
+  // Which sound files exist, so the overlay doesn't have to probe for them
+  // and log a 404 for each one that's missing.
+  app.get<{ Querystring: { token?: string } }>(
+    "/overlay/sounds",
+    { preHandler: requireOverlayToken },
+    async (_request, reply) => {
+      const sounds = Object.fromEntries(
+        Object.entries(SOUND_FILES).map(([name, file]) => [
+          name,
+          existsSync(path.join(mediaRoot(), file)) ? mediaUrl(file) : null,
+        ]),
+      );
+      return reply.header("Cache-Control", "no-store").send(sounds);
     },
   );
 

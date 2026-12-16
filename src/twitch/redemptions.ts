@@ -161,6 +161,9 @@ export class RedemptionController {
         return;
       case "pulled":
         await this.settle(event, "FULFILLED");
+        // Held until the overlay's drum roll ends, so chat doesn't give the
+        // result away before it's shown on stream.
+        await new Promise((resolve) => setTimeout(resolve, result.revealInMs));
         await this.say(event.broadcasterName, `@${viewer} pulled ${result.text}!`);
         return;
     }

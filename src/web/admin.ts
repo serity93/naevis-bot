@@ -175,7 +175,9 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
             ${coverage.files} files. ${coverage.covered} of ${coverage.pullable} pullable idols have at least
             one; the rest show a text card.
           </p>
-          <p class="hint">Put files in <code>media/&lt;actSlug&gt;/&lt;idolSlug&gt;/</code>, then sync.</p>
+          <p class="hint">
+            Put files in <code>media/gifs/&lt;actSlug&gt;/&lt;idolSlug&gt;/</code>, then sync.
+          </p>
           ${syncSection(deps.lastSync)}
           <form method="post" action="/admin/sync-media">
             <button type="submit">Sync media folder</button>

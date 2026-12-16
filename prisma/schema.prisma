@@ -360,7 +360,7 @@ model ActAlias {
 // act. Keyed on idol and act rather than on a membership, because the idol
 // import deletes and recreates a membership whenever its join date is
 // corrected, and a rejoining member has two. Rows mirror the files under
-// MEDIA_DIR/<actSlug>/<idolSlug>/ and are written by the media sync: a file
+// MEDIA_DIR/gifs/<actSlug>/<idolSlug>/ and are written by the media sync: a file
 // that disappears disables its row rather than deleting it.
 model IdolMedia {
   id        String   @id @default(cuid())

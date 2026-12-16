@@ -1,4 +1,4 @@
-/* Transparent page: OBS composites only the card over the stream. */
+/* Transparent page: OBS composites only the cards and confetti over the stream. */
 html,
 body {
   margin: 0;
@@ -16,70 +16,156 @@ body {
   justify-content: center;
 }
 
+/* Above the cards, so the burst flies over the reveal rather than behind it. */
+#confetti {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Each card sits in its own centred slot, so the teaser and the reveal can
+   overlap for a moment while one leaves and the other arrives. */
+.slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .card {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  padding: 20px 20px 24px;
-  max-width: 560px;
+  max-width: 620px;
   border-radius: 24px;
-  background: rgba(20, 16, 32, 0.82);
+  background: rgba(20, 16, 32, 0.86);
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.45);
-  border: 2px solid rgba(255, 140, 200, 0.7);
-  opacity: 0;
-  transform: translateY(40px) scale(0.92);
-  transition:
-    opacity 450ms ease,
-    transform 450ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  border: 3px solid rgba(255, 140, 200, 0.85);
+  text-align: center;
+  color: #fff;
 }
 
-.card.visible {
-  opacity: 1;
-  transform: none;
+.user {
+  color: #ff8cc8;
 }
 
-.card.leaving {
-  opacity: 0;
-  transform: translateY(-20px) scale(0.98);
-  transition-duration: 500ms;
-}
+/* --- Teaser: "<user> is pulling a bias..." ------------------------------ */
 
-.card .media {
+.teaser {
+  /* One line of running text, not the card's stacked flex items. */
   display: block;
-  max-width: 520px;
+  white-space: nowrap;
+  padding: 28px 44px;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  animation: teaser-in 260ms ease-out both;
+}
+
+/* The trailing dots fill in one at a time, on a loop. */
+.teaser .dots span {
+  animation: dot 1.2s infinite;
+  opacity: 0.15;
+}
+
+.teaser .dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.teaser .dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes dot {
+  30%,
+  70% {
+    opacity: 1;
+  }
+}
+
+@keyframes teaser-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+.teaser.vanish {
+  animation: teaser-out 200ms ease-in forwards;
+}
+
+@keyframes teaser-out {
+  to {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+/* --- Reveal: "<user> has pulled" / media / act and name ---------------- */
+
+.reveal {
+  padding: 22px 26px 28px;
+  animation: reveal-pop 650ms cubic-bezier(0.18, 1.5, 0.4, 1) both;
+}
+
+@keyframes reveal-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+.reveal.leaving {
+  animation: reveal-out 600ms ease-in forwards;
+}
+
+@keyframes reveal-out {
+  to {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.96);
+  }
+}
+
+.reveal .headline {
+  font-size: 28px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.reveal .media {
+  display: block;
+  max-width: 560px;
   max-height: 520px;
   border-radius: 14px;
   object-fit: contain;
 }
 
-.card .label {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #ff8cc8;
-}
-
-.card .name {
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1.1;
+/* The result: the biggest, heaviest text on the card, with a dark outline so
+   it stays readable whatever the gif behind or around it looks like. */
+.reveal .idol {
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
   color: #fff;
-  text-align: center;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
-}
-
-.card .by {
-  font-size: 20px;
-  color: rgba(255, 255, 255, 0.8);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px rgba(20, 10, 30, 0.9);
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
 }
 
 /* A pull with no gif yet: the name carries the card on its own. */
-.card.text-only {
-  padding: 32px 48px;
+.reveal.text-only {
+  padding: 30px 52px 36px;
 }
 
-.card.text-only .name {
-  font-size: 52px;
+.reveal.text-only .idol {
+  font-size: 68px;
 }

@@ -17,6 +17,7 @@ export interface OverlayPullEvent {
   pulledBy: string; // the viewer, or the admin for a portal test
   mediaUrl: string | null; // null shows a text-only card
   mimeType: string | null;
+  note: string | null; // a line under the idol, e.g. for pulling a bias
   drumrollMs: number;
   revealMs: number;
   exitMs: number;

@@ -1,9 +1,14 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db/client.js";
+import { isBias } from "../biases/biasService.js";
 import { overlayBus, PULL_TIMING } from "../overlay/bus.js";
 import { recordUserSeen } from "../users/userService.js";
 import { mediaUrl, pickMedia } from "./mediaService.js";
 import { formatPull, pullRandomIdol, type IdolPull } from "./pullService.js";
+
+// Shown under the idol on the overlay and added to the chat announcement when
+// the viewer pulls one of their own biases.
+export const BIAS_CONGRATS = "Congratulations on pulling one of your biases!";
 
 export interface BiasPullRequest {
   source: "REDEEM" | "TEST";
@@ -19,6 +24,8 @@ export type BiasPullResult =
       status: "pulled";
       pull: IdolPull;
       text: string;
+      // The pulled idol, in this act, is one of the viewer's biases.
+      isBias: boolean;
       // How long until the overlay reveals this pull, after its drum roll and
       // any pulls queued ahead of it. Announce it in chat no sooner.
       revealInMs: number;
@@ -74,6 +81,7 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
   }
 
   const text = formatPull(pull);
+  const pulledBias = await isBias(user.accountId, pull);
   const revealInMs = overlayBus.reserveReveal();
   overlayBus.publish({
     type: "pull",
@@ -81,8 +89,9 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
     pulledBy: request.twitchUser.displayName,
     mediaUrl: media ? mediaUrl(media.path) : null,
     mimeType: media?.mimeType ?? null,
+    note: pulledBias ? BIAS_CONGRATS : null,
     ...PULL_TIMING,
   });
 
-  return { status: "pulled", pull, text, revealInMs };
+  return { status: "pulled", pull, text, isBias: pulledBias, revealInMs };
 }

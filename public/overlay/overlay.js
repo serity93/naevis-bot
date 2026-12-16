@@ -82,6 +82,7 @@
     card.append(headline);
     if (media) card.append(media);
     card.append(el("div", "idol", event.text));
+    if (event.note) card.append(el("div", "note", event.note));
     return card;
   }
 

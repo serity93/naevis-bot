@@ -66,6 +66,16 @@ export async function getBiasPicks(accountId: string): Promise<BiasPick[]> {
   return prisma.bias.findMany({ where: { accountId }, select: { actId: true, idolId: true } });
 }
 
+// Whether this exact idol-in-act is one of the account's biases. Only linked
+// accounts ever have any, so an unlinked one is simply never a match.
+export async function isBias(accountId: string, pick: BiasPick): Promise<boolean> {
+  const bias = await prisma.bias.findUnique({
+    where: { accountId_actId_idolId: { accountId, actId: pick.actId, idolId: pick.idolId } },
+    select: { id: true },
+  });
+  return bias !== null;
+}
+
 export interface BiasListOptions {
   // Starts the first message, e.g. "Sean's biases: ". Already escaped.
   header: string;

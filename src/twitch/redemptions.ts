@@ -1,8 +1,9 @@
 import type { ApiClient } from "@twurple/api";
 import type { ChatClient } from "@twurple/chat";
 import { EventSubWsListener } from "@twurple/eventsub-ws";
+import { config } from "../config.js";
 import { logger } from "../logger.js";
-import { performBiasPull } from "../core/idols/biasPullService.js";
+import { performBiasPull, type BiasPullResult } from "../core/idols/biasPullService.js";
 import { deleteSetting, getSetting, setSetting } from "../core/settings/settingsService.js";
 import { BROADCASTER_SCOPES } from "./scopes.js";
 
@@ -159,21 +160,67 @@ export class RedemptionController {
           `@${viewer} there are no idols to pull yet, so your points were refunded.`,
         );
         return;
-      case "pulled": {
-        // Timed from the pull itself, so the chat message and settling below
-        // don't push the result later than the overlay's reveal.
-        const revealAt = Date.now() + result.revealInMs;
-        // Sent only once the pull has worked, so it's never followed by a
-        // refund. The result itself stays hidden until the reveal.
-        await this.say(event.broadcasterName, `${viewer} is pulling a bias...`);
-        await this.settle(event, "FULFILLED");
-        // Held until the overlay's drum roll ends, so chat doesn't give the
-        // result away before it's shown on stream.
-        await new Promise((resolve) => setTimeout(resolve, Math.max(0, revealAt - Date.now())));
-        await this.say(event.broadcasterName, `@${viewer} pulled ${result.text}!`);
+      case "no_media":
+        // Only a test asks for media, but the switch should still be total.
+        await this.settle(event, "CANCELED");
         return;
-      }
+      case "pulled":
+        // Sent only once the pull has worked, so it's never followed by a
+        // refund.
+        await this.announce(event.broadcasterName, viewer, result, () => this.settle(event, "FULFILLED"));
+        return;
     }
+  }
+
+  // Chat's side of a pull: who's pulling now, and the result once the
+  // overlay's drum roll ends, so chat doesn't give it away before it's shown
+  // on stream. betweenMessages runs right after the first one.
+  private async announce(
+    channel: string,
+    viewer: string,
+    result: Extract<BiasPullResult, { status: "pulled" }>,
+    betweenMessages?: () => Promise<void>,
+  ): Promise<void> {
+    // Timed from the pull itself, so the first message and whatever runs
+    // between the two don't push the result later than the overlay's reveal.
+    const revealAt = Date.now() + result.revealInMs;
+    await this.say(channel, `${viewer} is pulling a bias...`);
+    await betweenMessages?.();
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, revealAt - Date.now())));
+    await this.say(channel, `@${viewer} pulled ${result.text}!`);
+  }
+
+  // The portal's full test: a pull that always has a gif, shown on the
+  // overlay and announced in the streamer's chat just like a redemption,
+  // credited to the admin who pressed it. No reward or points are involved, so
+  // it works before the reward exists. The result message is sent in the
+  // background, after the reveal; this returns once the first one is sent.
+  async testPull(admin: {
+    userId: string;
+    login: string;
+  }): Promise<{ result: BiasPullResult; channel: string }> {
+    const channel = this.broadcasterLogin ?? config.TWITCH_CHANNELS[0]!;
+    const viewer = await this.apiClient.users
+      .getUserById(admin.userId)
+      .then((u) => u?.displayName ?? admin.login)
+      .catch(() => admin.login);
+    const result = await performBiasPull({
+      source: "TEST",
+      twitchUser: { id: admin.userId, displayName: viewer },
+      requireMedia: true,
+    });
+    if (result.status === "pulled") {
+      let firstSent!: () => void;
+      const sent = new Promise<void>((resolve) => (firstSent = resolve));
+      this.announce(channel, viewer, result, async () => firstSent())
+        .catch((err: unknown) => {
+          logger.error({ err }, "Failed to announce a test bias pull");
+        })
+        // Never leaves the portal waiting, even if announcing failed early.
+        .finally(firstSent);
+      await sent;
+    }
+    return { result, channel };
   }
 
   // CANCELED is what refunds the viewer's points. Failures are logged rather

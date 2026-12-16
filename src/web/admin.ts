@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { config } from "../config.js";
 import { prisma } from "../db/client.js";
 import { logger } from "../logger.js";
 import { performBiasPull } from "../core/idols/biasPullService.js";
@@ -162,6 +163,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
             <button type="submit">Test pull</button>
             <span class="hint">Shows a random pull on every open overlay. No chat message, no points.</span>
           </form>
+          <form method="post" action="/admin/test-pull-full">
+            <button type="submit">Full test pull</button>
+            <span class="hint">
+              Like a redemption, credited to you: always an idol with a gif, shown on the overlay and
+              announced in ${redemptions?.broadcasterLogin ?? config.TWITCH_CHANNELS[0]}'s chat. No points.
+            </span>
+          </form>
         </section>
 
         <section>
@@ -196,6 +204,27 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     return reply.redirect(
       back({
         msg: `Pulled ${result.text}${result.hasMedia ? "" : " (no media yet)"}. ${
+          shown === 0 ? "No overlay is open to show it." : `Sent to ${shown} overlay(s).`
+        }`,
+      }),
+    );
+  });
+
+  app.post("/admin/test-pull-full", { preHandler: requireAdmin }, async (request, reply) => {
+    const twitch = deps.twitch;
+    if (!twitch)
+      return reply.redirect(back({ err: "The Twitch bot isn't running, so chat can't be tested." }));
+    if (!twitch.chatClient.isConnected) return reply.redirect(back({ err: "Twitch chat isn't connected." }));
+    const { result, channel } = await twitch.redemptions.testPull(request.admin!);
+    if (result.status === "no_idols") return reply.redirect(back({ err: "No idols imported yet." }));
+    if (result.status === "no_media") {
+      return reply.redirect(back({ err: "No idol has a gif yet. Add some and sync the media folder." }));
+    }
+    if (result.status !== "pulled") return reply.redirect(back({}));
+    const shown = overlayBus.connectedCount();
+    return reply.redirect(
+      back({
+        msg: `Pulled ${result.text}, announcing it in ${channel}'s chat. ${
           shown === 0 ? "No overlay is open to show it." : `Sent to ${shown} overlay(s).`
         }`,
       }),

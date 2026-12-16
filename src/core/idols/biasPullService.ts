@@ -7,8 +7,11 @@ import { formatPull, pullRandomIdol, type IdolPull } from "./pullService.js";
 
 export interface BiasPullRequest {
   source: "REDEEM" | "TEST";
-  // The viewer who redeemed. Absent for the portal's test button.
+  // The viewer who redeemed, or the admin running a full test from the
+  // portal. Absent for the overlay-only test button.
   twitchUser?: { id: string; displayName: string };
+  // Only pull an idol who has a gif or clip, so a test shows the whole thing.
+  requireMedia?: boolean;
   // The channel point redemption id, which makes a redelivered EventSub
   // notification a no-op.
   redemptionId?: string;
@@ -25,6 +28,8 @@ export type BiasPullResult =
       revealInMs: number;
     }
   | { status: "no_idols" }
+  // Only with requireMedia: idols exist, but none has an enabled file.
+  | { status: "no_media" }
   | { status: "duplicate" };
 
 function isUniqueViolation(err: unknown): boolean {
@@ -46,8 +51,11 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
     if (seen) return { status: "duplicate" };
   }
 
-  const pull = await pullRandomIdol();
-  if (!pull) return { status: "no_idols" };
+  const pull = await pullRandomIdol({ withMedia: request.requireMedia });
+  if (!pull) {
+    if (request.requireMedia && (await prisma.actMembership.count()) > 0) return { status: "no_media" };
+    return { status: "no_idols" };
+  }
 
   const media = await pickMedia(pull.idolId, pull.actId);
   const user = request.twitchUser

@@ -380,7 +380,7 @@ model IdolMedia {
 
 enum PullSource {
   REDEEM // a Twitch channel point redemption
-  TEST // the admin portal's test button: no viewer, no points
+  TEST // the admin portal's test buttons: no points (the full test credits the admin)
 }
 
 // One bias pull shown on the overlay. Not written by the !idol chat command,

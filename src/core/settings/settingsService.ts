@@ -1,0 +1,28 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "../../db/client.js";
+
+// Every runtime setting and the shape of its value. A key is added here
+// before it's used anywhere, so a typo is a type error rather than a setting
+// that silently never loads.
+export interface SettingValues {
+  // The channel point reward that triggers a bias pull. Created by the bot,
+  // because Twitch only lets the app that created a reward settle its
+  // redemptions.
+  "twitch.biasPullReward": { broadcasterId: string; rewardId: string };
+}
+
+export type SettingKey = keyof SettingValues;
+
+export async function getSetting<K extends SettingKey>(key: K): Promise<SettingValues[K] | null> {
+  const row = await prisma.setting.findUnique({ where: { key } });
+  return row ? (row.value as unknown as SettingValues[K]) : null;
+}
+
+export async function setSetting<K extends SettingKey>(key: K, value: SettingValues[K]): Promise<void> {
+  const json = value as unknown as Prisma.InputJsonValue;
+  await prisma.setting.upsert({ where: { key }, update: { value: json }, create: { key, value: json } });
+}
+
+export async function deleteSetting(key: SettingKey): Promise<void> {
+  await prisma.setting.deleteMany({ where: { key } });
+}

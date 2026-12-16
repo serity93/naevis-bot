@@ -4,6 +4,8 @@ import { prisma } from "../../db/client.js";
 // past and present, so an idol in a group, a sub-unit and a solo career is
 // three separate pulls.
 export interface IdolPull {
+  idolId: string;
+  actId: string;
   idolStageName: string;
   actName: string;
   actKind: "GROUP" | "SOLO";
@@ -20,6 +22,8 @@ export async function pullRandomIdol(): Promise<IdolPull | null> {
     orderBy: { id: "asc" },
     skip: Math.floor(Math.random() * count),
     select: {
+      idolId: true,
+      actId: true,
       idol: { select: { stageName: true } },
       act: { select: { name: true, kind: true } },
     },
@@ -28,6 +32,8 @@ export async function pullRandomIdol(): Promise<IdolPull | null> {
   if (!membership) return null;
 
   return {
+    idolId: membership.idolId,
+    actId: membership.actId,
     idolStageName: membership.idol.stageName,
     actName: membership.act.name,
     actKind: membership.act.kind,

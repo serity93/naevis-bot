@@ -55,6 +55,7 @@ model User {
   watchtimeSeconds Int @default(0)
 
   ledgerEntries PointsLedgerEntry[]
+  idolPulls     IdolPull[]
 
   @@unique([platform, externalId])
   // An account holds at most one identity per platform, which is what lets
@@ -223,6 +224,8 @@ model Act {
   companies   ActCompany[]
   memberships ActMembership[]
   aliases     ActAlias[]
+  media       IdolMedia[]
+  pulls       IdolPull[]
 
   @@index([kind])
   @@index([name])
@@ -270,6 +273,8 @@ model Idol {
   nationalities IdolNationality[]
   memberships   ActMembership[]
   aliases       IdolAlias[]
+  media         IdolMedia[]
+  pulls         IdolPull[]
 
   @@index([stageName])
 }
@@ -349,4 +354,61 @@ model ActAlias {
 
   @@unique([actId, alias])
   @@index([alias])
+}
+
+// A gif or clip shown on the stream overlay when this idol is pulled in this
+// act. Keyed on idol and act rather than on a membership, because the idol
+// import deletes and recreates a membership whenever its join date is
+// corrected, and a rejoining member has two. Rows mirror the files under
+// MEDIA_DIR/<actSlug>/<idolSlug>/ and are written by the media sync: a file
+// that disappears disables its row rather than deleting it.
+model IdolMedia {
+  id        String   @id @default(cuid())
+  idolId    String
+  idol      Idol     @relation(fields: [idolId], references: [id], onDelete: Cascade)
+  actId     String
+  act       Act      @relation(fields: [actId], references: [id], onDelete: Cascade)
+  path      String   @unique // relative to MEDIA_DIR, always with forward slashes
+  mimeType  String
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  pulls IdolPull[]
+
+  @@index([idolId, actId])
+}
+
+enum PullSource {
+  REDEEM // a Twitch channel point redemption
+  TEST // the admin portal's test button: no viewer, no points
+}
+
+// One bias pull shown on the overlay. Not written by the !idol chat command,
+// which stays a throwaway fetch.
+model IdolPull {
+  id           String     @id @default(cuid())
+  idolId       String
+  idol         Idol       @relation(fields: [idolId], references: [id], onDelete: Cascade)
+  actId        String
+  act          Act        @relation(fields: [actId], references: [id], onDelete: Cascade)
+  mediaId      String?
+  media        IdolMedia? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  userId       String?
+  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  source       PullSource
+  // EventSub delivers at least once. Unique so a redelivered redemption can't
+  // pull, and announce, a second time.
+  redemptionId String?    @unique
+  createdAt    DateTime   @default(now())
+
+  @@index([userId])
+  @@index([idolId, actId])
+}
+
+// Bot settings changed at runtime from the admin portal, as opposed to the
+// secrets and infrastructure that stay in .env.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }

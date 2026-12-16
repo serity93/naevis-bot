@@ -1,0 +1,75 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../db/client.js";
+import { overlayBus } from "../overlay/bus.js";
+import { recordUserSeen } from "../users/userService.js";
+import { mediaUrl, pickMedia } from "./mediaService.js";
+import { formatPull, pullRandomIdol, type IdolPull } from "./pullService.js";
+
+export interface BiasPullRequest {
+  source: "REDEEM" | "TEST";
+  // The viewer who redeemed. Absent for the portal's test button.
+  twitchUser?: { id: string; displayName: string };
+  // The channel point redemption id, which makes a redelivered EventSub
+  // notification a no-op.
+  redemptionId?: string;
+}
+
+export type BiasPullResult =
+  | { status: "pulled"; pull: IdolPull; text: string; hasMedia: boolean }
+  | { status: "no_idols" }
+  | { status: "duplicate" };
+
+function isUniqueViolation(err: unknown): boolean {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+}
+
+// Pulls a random idol, picks a gif for them, records the pull and sends it to
+// any open overlay. The caller announces it in chat and settles the
+// redemption; this knows nothing about Twitch beyond the viewer's identity.
+export async function performBiasPull(request: BiasPullRequest): Promise<BiasPullResult> {
+  // Checked before pulling, so a redelivered notification can't publish to the
+  // overlay. The unique index below still settles a race between two
+  // deliveries arriving together.
+  if (request.redemptionId) {
+    const seen = await prisma.idolPull.findUnique({
+      where: { redemptionId: request.redemptionId },
+      select: { id: true },
+    });
+    if (seen) return { status: "duplicate" };
+  }
+
+  const pull = await pullRandomIdol();
+  if (!pull) return { status: "no_idols" };
+
+  const media = await pickMedia(pull.idolId, pull.actId);
+  const user = request.twitchUser
+    ? await recordUserSeen("TWITCH", request.twitchUser.id, request.twitchUser.displayName)
+    : null;
+
+  try {
+    await prisma.idolPull.create({
+      data: {
+        idolId: pull.idolId,
+        actId: pull.actId,
+        mediaId: media?.id ?? null,
+        userId: user?.id ?? null,
+        source: request.source,
+        redemptionId: request.redemptionId ?? null,
+      },
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) return { status: "duplicate" };
+    throw err;
+  }
+
+  const text = formatPull(pull);
+  overlayBus.publish({
+    type: "pull",
+    text,
+    pulledBy: request.twitchUser?.displayName ?? null,
+    mediaUrl: media ? mediaUrl(media.path) : null,
+    mimeType: media?.mimeType ?? null,
+  });
+
+  return { status: "pulled", pull, text, hasMedia: media !== null };
+}

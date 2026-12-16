@@ -99,6 +99,9 @@ const envSchema = z.object({
     .default("false")
     .transform((v) => v === "true"),
 
+  // Gifs and clips for the bias pull overlay: <MEDIA_DIR>/<actSlug>/<idolSlug>/<file>.
+  MEDIA_DIR: z.string().default("media"),
+
   DATABASE_URL: z.string().min(1),
 
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),

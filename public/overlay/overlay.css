@@ -149,8 +149,10 @@ body {
 }
 
 /* The result: the biggest, heaviest text on the card, with a dark outline so
-   it stays readable whatever the gif behind or around it looks like. */
+   it stays readable whatever the gif behind or around it looks like. Always
+   one line: overlay.js shrinks the font of a name too long for the card. */
 .reveal .idol {
+  white-space: nowrap;
   font-size: 56px;
   font-weight: 900;
   line-height: 1.05;

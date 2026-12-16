@@ -85,6 +85,27 @@
     return card;
   }
 
+  // Shrinks a one-line element's font until it fits the widest its card can
+  // be, so a long act and name ("Red Velvet - IRENE & SEULGI Seulgi") stays on
+  // one line. Short names keep the full size from the stylesheet. Needs the
+  // card in the page, since it measures the rendered text.
+  function fitOneLine(text, card) {
+    const box = getComputedStyle(card);
+    const frame = [box.paddingLeft, box.paddingRight, box.borderLeftWidth, box.borderRightWidth]
+      .map((v) => parseFloat(v) || 0)
+      .reduce((sum, v) => sum + v, 0);
+    // Never wider than the card's max-width, nor than the page (a small OBS
+    // source).
+    let room = Math.min(parseFloat(box.maxWidth) || Infinity, window.innerWidth - frame - 16);
+    if (box.boxSizing === "border-box") room -= frame;
+    // The outline is drawn half outside the glyphs, beyond the measured width.
+    room -= parseFloat(getComputedStyle(text).webkitTextStrokeWidth) || 0;
+    const width = text.scrollWidth;
+    if (width <= room) return;
+    const size = parseFloat(getComputedStyle(text).fontSize);
+    text.style.fontSize = `${Math.floor(size * (room / width) * 10) / 10}px`;
+  }
+
   async function show(event) {
     // The portal's test button has no viewer behind it.
     const name = event.pulledBy || "Someone";
@@ -113,6 +134,7 @@
 
     const reveal = revealCard(name, event, media);
     slot(reveal);
+    fitOneLine(reveal.querySelector(".idol"), reveal);
     if (media instanceof HTMLVideoElement) media.play().catch(() => {});
     Sounds.celebrate();
     // Once the card has layout, burst from its middle, with a second, wider

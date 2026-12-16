@@ -9,14 +9,17 @@ import { basicCommands } from "./commands/basic.js";
 import { linkCommands } from "./commands/link.js";
 import type { TwitchCommand } from "./commands/types.js";
 import { maybeHandleTwitchAiChat } from "./aiChat.js";
+import { RedemptionController } from "./redemptions.js";
 
 export interface TwitchBot {
   chatClient: ChatClient;
   watchtime: WatchtimeTracker | null;
+  redemptions: RedemptionController;
 }
 
 export async function startTwitchBot(): Promise<TwitchBot> {
-  const { authProvider, botUserId, scopes } = await createTwitchAuthProvider();
+  const { authProvider, botUserId, scopes, broadcasterUserId, broadcasterScopes } =
+    await createTwitchAuthProvider();
 
   const commands: TwitchCommand[] = [...basicCommands, ...linkCommands];
   const commandMap = new Map(commands.map((c) => [c.name, c]));
@@ -94,5 +97,12 @@ export async function startTwitchBot(): Promise<TwitchBot> {
     return null;
   });
 
-  return { chatClient, watchtime };
+  // Same fail-soft treatment: a missing broadcaster token, or a channel that
+  // isn't Affiliate yet, turns the bias pull reward off, not the bot.
+  const redemptions = new RedemptionController(apiClient, chatClient, broadcasterUserId, broadcasterScopes);
+  await redemptions.start().catch((err: unknown) => {
+    logger.error({ err }, "Failed to start channel point redemptions");
+  });
+
+  return { chatClient, watchtime, redemptions };
 }

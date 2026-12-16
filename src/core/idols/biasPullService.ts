@@ -1,0 +1,88 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../db/client.js";
+import { overlayBus, PULL_TIMING } from "../overlay/bus.js";
+import { recordUserSeen } from "../users/userService.js";
+import { mediaUrl, pickMedia } from "./mediaService.js";
+import { formatPull, pullRandomIdol, type IdolPull } from "./pullService.js";
+
+export interface BiasPullRequest {
+  source: "REDEEM" | "TEST";
+  // The viewer who redeemed, or the admin running a test from the portal.
+  twitchUser: { id: string; displayName: string };
+  // The channel point redemption id, which makes a redelivered EventSub
+  // notification a no-op.
+  redemptionId?: string;
+}
+
+export type BiasPullResult =
+  | {
+      status: "pulled";
+      pull: IdolPull;
+      text: string;
+      // How long until the overlay reveals this pull, after its drum roll and
+      // any pulls queued ahead of it. Announce it in chat no sooner.
+      revealInMs: number;
+    }
+  | { status: "no_idols" }
+  // Idols exist, but none has an enabled gif or clip yet.
+  | { status: "no_media" }
+  | { status: "duplicate" };
+
+function isUniqueViolation(err: unknown): boolean {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+}
+
+// Pulls a random idol, picks a gif for them, records the pull and sends it to
+// any open overlay. The caller announces it in chat and settles the
+// redemption; this knows nothing about Twitch beyond the viewer's identity.
+export async function performBiasPull(request: BiasPullRequest): Promise<BiasPullResult> {
+  // Checked before pulling, so a redelivered notification can't publish to the
+  // overlay. The unique index below still settles a race between two
+  // deliveries arriving together.
+  if (request.redemptionId) {
+    const seen = await prisma.idolPull.findUnique({
+      where: { redemptionId: request.redemptionId },
+      select: { id: true },
+    });
+    if (seen) return { status: "duplicate" };
+  }
+
+  // Only idols with a gif or clip can be pulled, so every pull shows one. The
+  // pool grows as files are added and synced.
+  const pull = await pullRandomIdol({ withMedia: true });
+  if (!pull) {
+    return (await prisma.actMembership.count()) > 0 ? { status: "no_media" } : { status: "no_idols" };
+  }
+
+  const media = await pickMedia(pull.idolId, pull.actId);
+  const user = await recordUserSeen("TWITCH", request.twitchUser.id, request.twitchUser.displayName);
+
+  try {
+    await prisma.idolPull.create({
+      data: {
+        idolId: pull.idolId,
+        actId: pull.actId,
+        mediaId: media?.id ?? null,
+        userId: user.id,
+        source: request.source,
+        redemptionId: request.redemptionId ?? null,
+      },
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) return { status: "duplicate" };
+    throw err;
+  }
+
+  const text = formatPull(pull);
+  const revealInMs = overlayBus.reserveReveal();
+  overlayBus.publish({
+    type: "pull",
+    text,
+    pulledBy: request.twitchUser.displayName,
+    mediaUrl: media ? mediaUrl(media.path) : null,
+    mimeType: media?.mimeType ?? null,
+    ...PULL_TIMING,
+  });
+
+  return { status: "pulled", pull, text, revealInMs };
+}

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { z } from "zod";
 
-const envSchema = z.object({
+const envObject = z.object({
   DISCORD_TOKEN: z.string().min(1),
   DISCORD_CLIENT_ID: z.string().min(1),
   DISCORD_DEV_GUILD_ID: z.string().optional(),
@@ -99,9 +99,76 @@ const envSchema = z.object({
     .default("false")
     .transform((v) => v === "true"),
 
+  // --- Web server: stream overlay and admin portal ---
+  // Off by default for the same reason AI_ENABLED is: a deployment that pulls
+  // this change and restarts shouldn't fail validation on secrets it has never
+  // been asked for.
+  WEB_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  // Loopback by default, so `npm run dev` never puts the portal on the LAN.
+  // Under docker compose this is overridden to 0.0.0.0 inside the container
+  // and the host side of the port mapping is what keeps it private.
+  WEB_HOST: z.string().default("127.0.0.1"),
+  WEB_PORT: z.coerce.number().int().positive().default(8080),
+  // The address a browser uses to reach the server, without a trailing slash:
+  // the Tailscale HTTPS name in production, http://localhost:8080 in dev.
+  // Twitch only accepts plain http redirects for localhost.
+  WEB_PUBLIC_URL: z
+    .string()
+    .url()
+    .optional()
+    .transform((v) => v?.replace(/\/+$/, "")),
+  WEB_SESSION_SECRET: z.string().optional(),
+  // The overlay is loaded by OBS, which can't log in, so it carries its own
+  // secret in the URL. It can only watch pulls, never change anything.
+  OVERLAY_TOKEN: z.string().optional(),
+  // Twitch user ids, not logins: a login can be changed and then re-registered
+  // by someone else, an id can't.
+  ADMIN_TWITCH_USER_IDS: z
+    .string()
+    .default("")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean),
+    ),
+  MEDIA_DIR: z.string().default("media"),
+
   DATABASE_URL: z.string().min(1),
 
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+});
+
+// Only demanded once the web server is switched on.
+const envSchema = envObject.superRefine((env, ctx) => {
+  if (!env.WEB_ENABLED) return;
+  if (!env.WEB_PUBLIC_URL) {
+    ctx.addIssue({ code: "custom", path: ["WEB_PUBLIC_URL"], message: "Required when WEB_ENABLED=true" });
+  }
+  if (!env.WEB_SESSION_SECRET || env.WEB_SESSION_SECRET.length < 32) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["WEB_SESSION_SECRET"],
+      message: "At least 32 characters when WEB_ENABLED=true",
+    });
+  }
+  if (!env.OVERLAY_TOKEN || env.OVERLAY_TOKEN.length < 24) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["OVERLAY_TOKEN"],
+      message: "At least 24 characters when WEB_ENABLED=true",
+    });
+  }
+  if (env.ADMIN_TWITCH_USER_IDS.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["ADMIN_TWITCH_USER_IDS"],
+      message: "At least one Twitch user id when WEB_ENABLED=true, or nobody could log in",
+    });
+  }
 });
 
 const parsed = envSchema.safeParse(process.env);

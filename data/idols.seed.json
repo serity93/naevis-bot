@@ -272,6 +272,15 @@
     {
       "name": "CTDENM",
       "notes": "CHECK: Korean name"
+    },
+    {
+      "name": "ABS-CBN Corporation",
+      "notes": "Philippine media company"
+    },
+    {
+      "name": "Star Magic",
+      "parent": "ABS-CBN Corporation",
+      "notes": "ABS-CBN's talent management arm"
     }
   ],
   "idols": [
@@ -610,17 +619,18 @@
     },
     {
       "slug": "junghwa-1995",
-      "stageName": "Junghwa",
+      "stageName": "Jeonghwa",
       "nativeStageName": "정화",
       "familyName": "Park",
-      "givenName": "Jung-hwa",
+      "givenName": "Jeong-hwa",
       "nativeFamilyName": "박",
       "nativeGivenName": "정화",
       "birthDate": "1995-05-08",
       "birthCountry": "KR",
       "gender": "FEMALE",
       "nationalities": ["KR"],
-      "notes": "CHECK: birth city"
+      "aliases": ["Junghwa", "Park Jeonghwa"],
+      "notes": "CHECK: birth city. Slug keeps the old spelling, since slugs are permanent"
     },
     {
       "slug": "yuji-exid",
@@ -994,10 +1004,11 @@
       "nativeFamilyName": "유",
       "nativeGivenName": "연정",
       "birthDate": "1999-08-03",
+      "birthCity": "Gwangmyeong",
       "birthCountry": "KR",
       "gender": "FEMALE",
       "nationalities": ["KR"],
-      "notes": "CHECK: birth city"
+      "notes": "Member of both I.O.I and WJSN"
     },
     {
       "slug": "yoojung-1999",
@@ -4376,6 +4387,390 @@
       "nationalities": ["US"],
       "aliases": ["Ella Gross", "Ella McKenzie Gross"],
       "notes": "CHECK: birth date (most sources say 2008-12-01, one says 2008-12-12); birth city (reportedly California); German father, so may also hold German nationality"
+    },
+    {
+      "slug": "ruka-2002",
+      "stageName": "Ruka",
+      "nativeStageName": "루카",
+      "familyName": "Kawai",
+      "givenName": "Ruka",
+      "nativeFamilyName": "河井",
+      "nativeGivenName": "瑠花",
+      "birthDate": "2002-03-20",
+      "birthCountry": "JP",
+      "gender": "FEMALE",
+      "nationalities": ["JP"],
+      "aliases": ["Kawai Ruka"],
+      "notes": "CHECK: birth city (Yamaguchi Prefecture)"
+    },
+    {
+      "slug": "pharita-2005",
+      "stageName": "Pharita",
+      "nativeStageName": "파리타",
+      "familyName": "Boonpakdeethaveeyod",
+      "givenName": "Pharita",
+      "birthDate": "2005-08-26",
+      "birthCity": "Bangkok",
+      "birthCountry": "TH",
+      "gender": "FEMALE",
+      "nationalities": ["TH"],
+      "aliases": ["Pharita Chaikong"],
+      "notes": "CHECK: family name; she has competed as Pharita Chaikong"
+    },
+    {
+      "slug": "asa-2006",
+      "stageName": "Asa",
+      "nativeStageName": "아사",
+      "familyName": "Enami",
+      "givenName": "Asa",
+      "nativeFamilyName": "榎並",
+      "nativeGivenName": "杏紗",
+      "birthDate": "2006-04-17",
+      "birthCity": "Tokyo",
+      "birthCountry": "JP",
+      "gender": "FEMALE",
+      "nationalities": ["JP"],
+      "aliases": ["Enami Asa"]
+    },
+    {
+      "slug": "ahyeon-2007",
+      "stageName": "Ahyeon",
+      "nativeStageName": "아현",
+      "familyName": "Jung",
+      "givenName": "A-hyeon",
+      "nativeFamilyName": "정",
+      "nativeGivenName": "아현",
+      "birthDate": "2007-04-11",
+      "birthCity": "Chuncheon",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Jung Ahyeon"]
+    },
+    {
+      "slug": "rami-2007",
+      "stageName": "Rami",
+      "nativeStageName": "라미",
+      "familyName": "Shin",
+      "givenName": "Ha-ram",
+      "nativeFamilyName": "신",
+      "nativeGivenName": "하람",
+      "birthDate": "2007-10-17",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Shin Haram", "Haram"]
+    },
+    {
+      "slug": "rora-2008",
+      "stageName": "Rora",
+      "nativeStageName": "로라",
+      "familyName": "Lee",
+      "givenName": "Da-in",
+      "nativeFamilyName": "이",
+      "nativeGivenName": "다인",
+      "birthDate": "2008-08-14",
+      "birthCity": "Gangneung",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Lee Dain"],
+      "notes": "CHECK: native given name"
+    },
+    {
+      "slug": "chiquita-2009",
+      "stageName": "Chiquita",
+      "nativeStageName": "치키타",
+      "familyName": "Phondechaphiphat",
+      "givenName": "Riracha",
+      "birthDate": "2009-02-17",
+      "birthCity": "Nakhon Ratchasima",
+      "birthCountry": "TH",
+      "gender": "FEMALE",
+      "nationalities": ["TH"],
+      "aliases": ["Riracha Phondechaphiphat"]
+    },
+    {
+      "slug": "seola-1994",
+      "stageName": "Seola",
+      "nativeStageName": "설아",
+      "familyName": "Kim",
+      "givenName": "Hyun-jung",
+      "nativeFamilyName": "김",
+      "nativeGivenName": "현정",
+      "birthDate": "1994-12-24",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Kim Hyunjung"]
+    },
+    {
+      "slug": "xuanyi-1995",
+      "stageName": "Xuan Yi",
+      "nativeStageName": "선의",
+      "familyName": "Wu",
+      "givenName": "Xuanyi",
+      "nativeFamilyName": "吴",
+      "nativeGivenName": "宣仪",
+      "birthDate": "1995-01-26",
+      "birthCity": "Haikou",
+      "birthCountry": "CN",
+      "gender": "FEMALE",
+      "nationalities": ["CN"],
+      "aliases": ["Xuanyi", "Wu Xuanyi"]
+    },
+    {
+      "slug": "bona-1995",
+      "stageName": "Bona",
+      "nativeStageName": "보나",
+      "familyName": "Kim",
+      "givenName": "Ji-yeon",
+      "nativeFamilyName": "김",
+      "nativeGivenName": "지연",
+      "birthDate": "1995-08-19",
+      "birthCity": "Daegu",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Kim Jiyeon"]
+    },
+    {
+      "slug": "exy-1995",
+      "stageName": "Exy",
+      "nativeStageName": "엑시",
+      "familyName": "Chu",
+      "givenName": "So-jung",
+      "nativeFamilyName": "추",
+      "nativeGivenName": "소정",
+      "birthDate": "1995-11-06",
+      "birthCity": "Busan",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Chu Sojung"]
+    },
+    {
+      "slug": "soobin-1996",
+      "stageName": "Soobin",
+      "nativeStageName": "수빈",
+      "familyName": "Park",
+      "givenName": "Soo-bin",
+      "nativeFamilyName": "박",
+      "nativeGivenName": "수빈",
+      "birthDate": "1996-09-14",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Park Soobin"],
+      "notes": "CHECK: birth date; some sources give 1996-07-14"
+    },
+    {
+      "slug": "luda-1997",
+      "stageName": "Luda",
+      "nativeStageName": "루다",
+      "familyName": "Lee",
+      "givenName": "Lu-da",
+      "nativeFamilyName": "이",
+      "nativeGivenName": "루다",
+      "birthDate": "1997-03-06",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Lee Luda"],
+      "notes": "CHECK: birth date; some sources give 1997-02-06"
+    },
+    {
+      "slug": "dawon-1997",
+      "stageName": "Dawon",
+      "nativeStageName": "다원",
+      "familyName": "Nam",
+      "givenName": "Da-won",
+      "nativeFamilyName": "남",
+      "nativeGivenName": "다원",
+      "birthDate": "1997-04-16",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Nam Dawon"],
+      "notes": "CHECK: birth date (some sources give 1997-05-27) and birth city"
+    },
+    {
+      "slug": "cheng-xiao-1998",
+      "stageName": "Cheng Xiao",
+      "nativeStageName": "성소",
+      "familyName": "Cheng",
+      "givenName": "Xiao",
+      "nativeFamilyName": "程",
+      "nativeGivenName": "潇",
+      "birthDate": "1998-07-15",
+      "birthCity": "Shenzhen",
+      "birthCountry": "CN",
+      "gender": "FEMALE",
+      "nationalities": ["CN"],
+      "aliases": ["Chengxiao", "Seongso"]
+    },
+    {
+      "slug": "eunseo-1998",
+      "stageName": "Eunseo",
+      "nativeStageName": "은서",
+      "familyName": "Son",
+      "givenName": "Ju-yeon",
+      "nativeFamilyName": "손",
+      "nativeGivenName": "주연",
+      "birthDate": "1998-05-27",
+      "birthCity": "Incheon",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Son Juyeon"]
+    },
+    {
+      "slug": "meiqi-1998",
+      "stageName": "Meiqi",
+      "nativeStageName": "미기",
+      "familyName": "Meng",
+      "givenName": "Meiqi",
+      "nativeFamilyName": "孟",
+      "nativeGivenName": "美岐",
+      "birthDate": "1998-10-15",
+      "birthCity": "Luoyang",
+      "birthCountry": "CN",
+      "gender": "FEMALE",
+      "nationalities": ["CN"],
+      "aliases": ["Mei Qi", "Meng Meiqi", "Migi"]
+    },
+    {
+      "slug": "yeoreum-1999",
+      "stageName": "Yeoreum",
+      "nativeStageName": "여름",
+      "familyName": "Lee",
+      "givenName": "Yeo-reum",
+      "nativeFamilyName": "이",
+      "nativeGivenName": "여름",
+      "birthDate": "1999-01-10",
+      "birthCity": "Hanam",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Lee Yeoreum"],
+      "notes": "Legal name; CHECK: birth name"
+    },
+    {
+      "slug": "dayoung-1999",
+      "stageName": "Dayoung",
+      "nativeStageName": "다영",
+      "familyName": "Lim",
+      "givenName": "Da-young",
+      "nativeFamilyName": "임",
+      "nativeGivenName": "다영",
+      "birthDate": "1999-05-14",
+      "birthCity": "Jeju",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Lim Dayoung"]
+    },
+    {
+      "slug": "aiah-2001",
+      "stageName": "Aiah",
+      "familyName": "Arceta",
+      "givenName": "Maraiah Queen",
+      "birthDate": "2001-01-27",
+      "birthCity": "Lapu-Lapu City",
+      "birthCountry": "PH",
+      "gender": "FEMALE",
+      "nationalities": ["PH"],
+      "aliases": ["Maraiah Queen Jaraula Arceta", "Aiah Arceta"]
+    },
+    {
+      "slug": "colet-2001",
+      "stageName": "Colet",
+      "familyName": "Vergara",
+      "givenName": "Ma. Nicolette",
+      "birthDate": "2001-09-14",
+      "birthCity": "Tagbilaran",
+      "birthCountry": "PH",
+      "gender": "FEMALE",
+      "nationalities": ["PH"],
+      "aliases": ["Ma. Nicolette Florenosos Vergara", "Colet Vergara"]
+    },
+    {
+      "slug": "maloi-2002",
+      "stageName": "Maloi",
+      "familyName": "Ricalde",
+      "givenName": "Mary Loi Yves",
+      "birthDate": "2002-05-27",
+      "birthCity": "Lemery",
+      "birthCountry": "PH",
+      "gender": "FEMALE",
+      "nationalities": ["PH"],
+      "aliases": ["Mary Loi Yves Kipte Ricalde", "Maloi Ricalde"]
+    },
+    {
+      "slug": "gwen-2003",
+      "stageName": "Gwen",
+      "familyName": "Apuli",
+      "givenName": "Gweneth",
+      "birthDate": "2003-06-19",
+      "birthCity": "Daraga",
+      "birthCountry": "PH",
+      "gender": "FEMALE",
+      "nationalities": ["PH"],
+      "aliases": ["Gweneth Llaguno Apuli", "Gwen Apuli"]
+    },
+    {
+      "slug": "stacey-2003",
+      "stageName": "Stacey",
+      "familyName": "Sevilleja",
+      "givenName": "Lindtsey Stacey Aubrey",
+      "birthDate": "2003-07-13",
+      "birthCity": "Bagabag",
+      "birthCountry": "PH",
+      "gender": "FEMALE",
+      "nationalities": ["PH"],
+      "aliases": ["Stacey Sevilleja"]
+    },
+    {
+      "slug": "mikha-2003",
+      "stageName": "Mikha",
+      "familyName": "Lim",
+      "givenName": "Mikhaela Janna",
+      "birthDate": "2003-11-08",
+      "birthCity": "Cebu City",
+      "birthCountry": "PH",
+      "gender": "FEMALE",
+      "nationalities": ["PH"],
+      "aliases": ["Mikhaela Janna Jimenea Lim", "Mikha Lim"]
+    },
+    {
+      "slug": "jhoanna-2004",
+      "stageName": "Jhoanna",
+      "familyName": "Robles",
+      "givenName": "Jhoanna Christine",
+      "birthDate": "2004-01-26",
+      "birthCity": "Calamba",
+      "birthCountry": "PH",
+      "gender": "FEMALE",
+      "nationalities": ["PH"],
+      "aliases": ["Jhoanna Christine Burgos Robles", "Jhoanna Robles"],
+      "notes": "BINI's leader"
+    },
+    {
+      "slug": "sheena-2004",
+      "stageName": "Sheena",
+      "familyName": "Catacutan",
+      "givenName": "Sheena Mae",
+      "birthDate": "2004-05-09",
+      "birthCity": "Santiago",
+      "birthCountry": "PH",
+      "gender": "FEMALE",
+      "nationalities": ["PH"],
+      "aliases": ["Sheena Mae Manuel Catacutan", "Sheena Catacutan"]
     }
   ],
   "acts": [
@@ -8117,6 +8512,270 @@
         {
           "idol": "sorn-1996",
           "joinDate": "2022-03-08"
+        }
+      ]
+    },
+    {
+      "slug": "babymonster",
+      "kind": "GROUP",
+      "name": "BABYMONSTER",
+      "nativeName": "베이비몬스터",
+      "debutDate": "2023-11-27",
+      "aliases": ["Baemon", "Babymon"],
+      "notes": "Debuted as six with 'Batter Up'; the full seven debuted with EP 'BABYMONS7ER' on 2024-04-01",
+      "companies": [
+        {
+          "company": "YG Entertainment",
+          "startDate": "2023-11-27"
+        }
+      ],
+      "members": [
+        {
+          "idol": "ruka-2002",
+          "joinDate": "2023-11-27"
+        },
+        {
+          "idol": "pharita-2005",
+          "joinDate": "2023-11-27"
+        },
+        {
+          "idol": "asa-2006",
+          "joinDate": "2023-11-27"
+        },
+        {
+          "idol": "ahyeon-2007",
+          "joinDate": "2023-11-27",
+          "notes": "SCHEMA: on hiatus for health reasons 2023-11 to 2024-04-01, so she missed the six-member debut"
+        },
+        {
+          "idol": "rami-2007",
+          "joinDate": "2023-11-27",
+          "notes": "SCHEMA: on hiatus for health reasons since 2025-05-09"
+        },
+        {
+          "idol": "rora-2008",
+          "joinDate": "2023-11-27"
+        },
+        {
+          "idol": "chiquita-2009",
+          "joinDate": "2023-11-27"
+        }
+      ]
+    },
+    {
+      "slug": "wjsn",
+      "kind": "GROUP",
+      "name": "WJSN",
+      "nativeName": "우주소녀",
+      "debutDate": "2016-02-25",
+      "aliases": ["Cosmic Girls", "우주소녀"],
+      "notes": "SCHEMA: co-managed by Starship and Yuehua until the Chinese members left; there is one current company per act, so Yuehua ends there",
+      "companies": [
+        {
+          "company": "Starship Entertainment",
+          "startDate": "2016-02-25"
+        },
+        {
+          "company": "Yuehua Entertainment",
+          "startDate": "2016-02-25",
+          "endDate": "2023-03-03",
+          "notes": "CHECK: end date"
+        }
+      ],
+      "members": [
+        {
+          "idol": "seola-1994",
+          "joinDate": "2016-02-25",
+          "notes": "Didn't renew with Starship in 2026-09; still listed as a member. CHECK: status"
+        },
+        {
+          "idol": "xuanyi-1995",
+          "joinDate": "2016-02-25",
+          "leaveDate": "2023-03-03"
+        },
+        {
+          "idol": "bona-1995",
+          "joinDate": "2016-02-25"
+        },
+        {
+          "idol": "exy-1995",
+          "joinDate": "2016-02-25"
+        },
+        {
+          "idol": "soobin-1996",
+          "joinDate": "2016-02-25"
+        },
+        {
+          "idol": "luda-1997",
+          "joinDate": "2016-02-25",
+          "notes": "Left Starship in 2023-03 but stayed in the group"
+        },
+        {
+          "idol": "dawon-1997",
+          "joinDate": "2016-02-25",
+          "notes": "Left Starship in 2023-03 but stayed in the group"
+        },
+        {
+          "idol": "cheng-xiao-1998",
+          "joinDate": "2016-02-25",
+          "leaveDate": "2023-03-03"
+        },
+        {
+          "idol": "eunseo-1998",
+          "joinDate": "2016-02-25",
+          "notes": "Didn't renew with Starship in 2026-09; still listed as a member. CHECK: status"
+        },
+        {
+          "idol": "meiqi-1998",
+          "joinDate": "2016-02-25",
+          "leaveDate": "2023-03-03"
+        },
+        {
+          "idol": "yeoreum-1999",
+          "joinDate": "2016-02-25"
+        },
+        {
+          "idol": "dayoung-1999",
+          "joinDate": "2016-02-25"
+        },
+        {
+          "idol": "yeonjung-1999",
+          "joinDate": "2016-07-11",
+          "notes": "Added while also in I.O.I. CHECK: date (announcement)"
+        }
+      ]
+    },
+    {
+      "slug": "wjsn-chocome",
+      "kind": "GROUP",
+      "name": "WJSN Chocome",
+      "nativeName": "우주소녀 쪼꼬미",
+      "debutDate": "2020-10-07",
+      "parent": "wjsn",
+      "aliases": ["Chocome"],
+      "companies": [
+        {
+          "company": "Starship Entertainment",
+          "startDate": "2020-10-07"
+        }
+      ],
+      "members": [
+        {
+          "idol": "soobin-1996",
+          "joinDate": "2020-10-07"
+        },
+        {
+          "idol": "luda-1997",
+          "joinDate": "2020-10-07"
+        },
+        {
+          "idol": "yeoreum-1999",
+          "joinDate": "2020-10-07"
+        },
+        {
+          "idol": "dayoung-1999",
+          "joinDate": "2020-10-07"
+        }
+      ]
+    },
+    {
+      "slug": "wjsn-the-black",
+      "kind": "GROUP",
+      "name": "WJSN The Black",
+      "nativeName": "우주소녀 더 블랙",
+      "debutDate": "2021-05-12",
+      "parent": "wjsn",
+      "aliases": ["The Black"],
+      "companies": [
+        {
+          "company": "Starship Entertainment",
+          "startDate": "2021-05-12"
+        }
+      ],
+      "members": [
+        {
+          "idol": "seola-1994",
+          "joinDate": "2021-05-12"
+        },
+        {
+          "idol": "bona-1995",
+          "joinDate": "2021-05-12"
+        },
+        {
+          "idol": "exy-1995",
+          "joinDate": "2021-05-12"
+        },
+        {
+          "idol": "eunseo-1998",
+          "joinDate": "2021-05-12"
+        }
+      ]
+    },
+    {
+      "slug": "dayoung-solo",
+      "kind": "SOLO",
+      "name": "Dayoung",
+      "nativeName": "다영",
+      "debutDate": "2025-09-09",
+      "notes": "Debut digital single 'Gonna Love Me, Right?'. CHECK: date",
+      "companies": [
+        {
+          "company": "Starship Entertainment",
+          "startDate": "2025-09-09"
+        }
+      ],
+      "members": [
+        {
+          "idol": "dayoung-1999",
+          "joinDate": "2025-09-09"
+        }
+      ]
+    },
+    {
+      "slug": "bini",
+      "kind": "GROUP",
+      "name": "BINI",
+      "debutDate": "2021-06-11",
+      "notes": "Formed through ABS-CBN's Star Hunt Academy; pre-debut single 'Da Coconut Nut' on 2020-11-20. Records under Star Music",
+      "companies": [
+        {
+          "company": "Star Magic",
+          "startDate": "2021-06-11",
+          "notes": "CHECK: contract signed 2020-12-04"
+        }
+      ],
+      "members": [
+        {
+          "idol": "aiah-2001",
+          "joinDate": "2021-06-11"
+        },
+        {
+          "idol": "colet-2001",
+          "joinDate": "2021-06-11"
+        },
+        {
+          "idol": "maloi-2002",
+          "joinDate": "2021-06-11"
+        },
+        {
+          "idol": "gwen-2003",
+          "joinDate": "2021-06-11"
+        },
+        {
+          "idol": "stacey-2003",
+          "joinDate": "2021-06-11"
+        },
+        {
+          "idol": "mikha-2003",
+          "joinDate": "2021-06-11"
+        },
+        {
+          "idol": "jhoanna-2004",
+          "joinDate": "2021-06-11"
+        },
+        {
+          "idol": "sheena-2004",
+          "joinDate": "2021-06-11"
         }
       ]
     }

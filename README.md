@@ -130,8 +130,12 @@ Not built yet, on purpose:
   a parent), or one idol's solo career (`kind: SOLO`, one member), so an idol
   who goes solo while still in their group is a member of both. `Country` and
   `Position` are seeded by the migration, and the rest is loaded with an
-  import script — see [Importing idol data](#6-importing-idol-data). The bot
-  itself doesn't read any of it yet.
+  import script — see [Importing idol data](#6-importing-idol-data). What's
+  built so far: `idol` and `idolcrush` in chat, and the **bias pull**, a
+  channel point reward that pulls a random idol and shows a gif of them on
+  stream through an OBS overlay (see
+  [Stream overlay and admin portal](#7-stream-overlay-and-admin-portal-optional)).
+  Collecting, gif review and community submissions are still to come.
 
 ## Project layout
 
@@ -142,11 +146,15 @@ src/
   discord/autoRole.ts     assigns the auto role once a new member is past screening and onboarding
   core/ai/         persona, prompt assembly, Ollama provider, rate limits, conversation buffer
   discord/         discord.js client, slash commands, event handling
-  twitch/          Twurple chat client, chat commands, watchtime polling
+  twitch/          Twurple chat client, chat commands, watchtime polling, channel point redemptions
+  web/             Fastify server: OBS overlay event stream, Twitch sign-in, admin portal pages
   db/              Prisma client singleton
   config.ts        env var loading + validation (zod)
+public/
+  overlay/         the OBS browser source page
+  admin.css        admin portal styles
 scripts/
-  twitch-auth.ts               one-time OAuth flow to authorize the bot's Twitch account
+  twitch-auth.ts               one-time OAuth flow to authorize the bot's (or, with --broadcaster, the streamer's) Twitch account
   register-discord-commands.ts registers/updates Discord slash commands
   ai-smoke.ts                  exercises the AI layer without Discord or Twitch
   import-idols.ts              loads idols, acts and companies from a JSON file
@@ -340,6 +348,103 @@ Review the flags, and any slugs you'd change, before the first import:
 ```bash
 npm run idols:import -- data/idols.seed.json
 ```
+
+### 7. Stream overlay and admin portal (optional)
+
+The bias pull is a channel point reward. When a viewer redeems it, the bot
+pulls a random idol, announces it in chat, and plays a gif of them on an OBS
+browser source. A small admin portal, signed in with Twitch, creates the
+reward, sends test pulls and syncs the gif folder. Both are served by the bot
+itself and are off until `WEB_ENABLED=true`.
+
+The portal can change things, so it is never put on the internet. The bot's
+port stays on the server's loopback, and [Tailscale](https://tailscale.com)
+makes it reachable over HTTPS from your own devices only. Twitch sign-in
+needs that HTTPS address: Twitch only accepts plain `http` redirects for
+`localhost`.
+
+1. **Tailscale.** Install it on the server and on the streaming PC, signed in
+   to the same tailnet. On the server, expose the bot's port to the tailnet:
+
+   ```bash
+   tailscale serve --bg 8080
+   ```
+
+   It prints the HTTPS address, such as `https://naevis.tailnet-xyz.ts.net`.
+   Set `WEB_PUBLIC_URL` to it, without a trailing slash.
+
+2. **Twitch app.** In https://dev.twitch.tv/console/apps, add
+   `<WEB_PUBLIC_URL>/auth/callback` as another redirect URI on the bot's app.
+
+3. **Secrets and access.** Generate `WEB_SESSION_SECRET` and `OVERLAY_TOKEN`,
+   one each:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
+
+   Set `ADMIN_TWITCH_USER_IDS` to the Twitch user id of everyone allowed in
+   (a user id, not a login name; any "Twitch username to id" lookup site gives it).
+   Then set `WEB_ENABLED=true` and restart. Changing `WEB_SESSION_SECRET`
+   signs everyone out; changing `OVERLAY_TOKEN` means updating the OBS source.
+
+4. **Broadcaster token.** Channel point redemptions can only be read with the
+   streamer's own token, kept apart from the bot account's. On any machine
+   with a browser:
+
+   ```bash
+   npm run twitch:auth -- --broadcaster
+   ```
+
+   Sign in as the **streamer** (the consent page has a "Not you?" link if the
+   browser is signed in as the bot). Copy the resulting
+   `tokens/twitch-broadcaster.json` into `tokens/` on the server and restart.
+   Channel points need the channel to be Affiliate or Partner.
+
+5. **The reward.** Open `<WEB_PUBLIC_URL>/admin`, sign in, and create the
+   reward there with a title and cost. It has to be created by the bot:
+   Twitch only lets the app that made a reward mark redemptions fulfilled, or
+   refund them. A redemption that can't pull (no idols imported, no idol with a
+   gif yet, or an error) is refunded automatically.
+
+6. **OBS.** On the streaming PC, add a **Browser** source with the overlay URL
+   shown on the admin page, at 1920×1080. The page is transparent. Tick
+   **Control audio via OBS** so the drum roll and fanfare show up in OBS's
+   mixer. Use the **Test** button to check it: it runs a pull the way a
+   redemption would, credited to you and without a reward or points, so it
+   also posts the pull and its result in the streamer's chat.
+
+**What a pull looks like.** "<viewer> is pulling a bias..." appears and
+shakes harder and harder over a 3.5-second drum roll. At the end of the roll
+it's replaced by the idol card: "<viewer> has pulled", the gif, and the act
+and name in large bold text, popping in with a cymbal crash, a fanfare and a
+burst of confetti. The card stays up for 7 seconds. Pulls queue and play one
+at a time. The timings are in `PULL_TIMING` in `src/core/overlay/bus.ts`.
+
+In chat, the bot posts "<viewer> is pulling a bias..." as soon as the pull is
+made, then "@<viewer> pulled <act> <name>!" once the overlay reveals it, so
+chat doesn't spoil the drum roll. A pull that can't happen (no idols
+imported, no idol with a gif yet, or an error) gets a refund message instead
+of either of these.
+
+**Sounds.** Both sounds are synthesized in the browser, so there's nothing to
+download. To use your own instead, put `drumroll.mp3` and/or `celebrate.mp3`
+in `media/sounds/` and reload the OBS source. The drum roll is cut off at the
+reveal, so a file of about 3.5 seconds fits best.
+
+**Gifs.** Put files in `media/gifs/<actSlug>/<idolSlug>/`, using the slugs
+from the idol import, e.g. `media/gifs/le-sserafim/chaewon-2000/stage-01.webm`.
+The bot creates `media/gifs/` and `media/sounds/` when it starts. GIF, WebP,
+WebM and MP4 work. WebM or MP4 are much smaller than GIF for the same clip, and
+look better. File names are up to you. Then press **Sync media folder** on
+the admin page, which also runs on every start. The page lists folders that
+don't match an idol in that act, so a typo doesn't go unnoticed. Only idols with
+at least one file can be pulled, so the pool grows as you add files. Deleting a file disables it at the next
+sync. `media/` is not committed to git.
+
+For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`
+works without Tailscale: add `http://localhost:8080/auth/callback` as a
+redirect URI too.
 
 ### Running everything with Docker Compose
 

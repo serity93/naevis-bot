@@ -1,19 +1,24 @@
-// One-time (and re-runnable) helper to obtain a Twitch user OAuth token for
-// the bot account via the Authorization Code flow, and save it to
-// tokens/twitch.json where RefreshingAuthProvider picks it up at runtime.
+// One-time (and re-runnable) helper to obtain a Twitch user OAuth token via
+// the Authorization Code flow, and save it under tokens/ where
+// RefreshingAuthProvider picks it up at runtime.
+//
+//   npm run twitch:auth                    the bot account -> tokens/twitch.json
+//   npm run twitch:auth -- --broadcaster   the streamer    -> tokens/twitch-broadcaster.json
 import "dotenv/config";
 import http from "node:http";
 import { URL } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import open from "open";
-import { TWITCH_SCOPES } from "../src/twitch/scopes.js";
+import { BROADCASTER_SCOPES, TWITCH_SCOPES } from "../src/twitch/scopes.js";
 
 const clientId = process.env.TWITCH_CLIENT_ID;
 const clientSecret = process.env.TWITCH_CLIENT_SECRET;
 const redirectUri = "http://localhost:3000/callback";
+const broadcaster = process.argv.includes("--broadcaster");
+const scopes = broadcaster ? BROADCASTER_SCOPES : TWITCH_SCOPES;
 const tokensDir = path.resolve("tokens");
-const tokensPath = path.join(tokensDir, "twitch.json");
+const tokensPath = path.join(tokensDir, broadcaster ? "twitch-broadcaster.json" : "twitch.json");
 
 if (!clientId || !clientSecret) {
   console.error("Set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in .env first.");
@@ -24,7 +29,11 @@ const authorizeUrl = new URL("https://id.twitch.tv/oauth2/authorize");
 authorizeUrl.searchParams.set("client_id", clientId);
 authorizeUrl.searchParams.set("redirect_uri", redirectUri);
 authorizeUrl.searchParams.set("response_type", "code");
-authorizeUrl.searchParams.set("scope", TWITCH_SCOPES.join(" "));
+authorizeUrl.searchParams.set("scope", scopes.join(" "));
+// The bot and the streamer are two accounts, and the browser is usually
+// signed in as one of them. Always showing the consent screen, with its
+// "Not you?" link, makes it obvious which one is being authorized.
+authorizeUrl.searchParams.set("force_verify", "true");
 
 const server = http.createServer(async (req, res) => {
   if (!req.url?.startsWith("/callback")) {
@@ -99,7 +108,11 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(3000, async () => {
-  console.log("Opening browser to authorize the bot's Twitch account...");
+  console.log(
+    broadcaster
+      ? "Opening browser to authorize the STREAMER's Twitch account (channel points)..."
+      : "Opening browser to authorize the BOT's Twitch account...",
+  );
   console.log(`If it doesn't open automatically, visit:\n${authorizeUrl.toString()}\n`);
   await open(authorizeUrl.toString());
 });

@@ -18,5 +18,8 @@ COPY package*.json ./
 COPY prisma ./prisma
 RUN npm install --omit=dev
 COPY --from=build /app/dist ./dist
+# The overlay and portal's static files. Not under src/, so tsc doesn't emit
+# them into dist/.
+COPY public ./public
 
 CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/index.js"]

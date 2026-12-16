@@ -1,0 +1,163 @@
+:root {
+  color-scheme: light dark;
+  --fg: #1d1b22;
+  --muted: #6b6676;
+  --bg: #f7f6fa;
+  --card: #fff;
+  --line: #e3e0ea;
+  --accent: #c2367f;
+  --ok: #1f7a4d;
+  --bad: #b3261e;
+  --on-accent: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #ece9f2;
+    --muted: #a19bad;
+    --bg: #16141b;
+    --card: #1f1c26;
+    --line: #34303d;
+    --accent: #ff8cc8;
+    --ok: #6fd19d;
+    --bad: #ff8a80;
+    /* The dark theme's accents are light, so white text on them is unreadable. */
+    --on-accent: #23101c;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+
+header h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+header form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--muted);
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+main.narrow {
+  max-width: 420px;
+  padding-top: 15vh;
+}
+
+section {
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+ul.status {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.flash {
+  padding: 8px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+
+form.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+input {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+input.copy {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+
+button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.danger {
+  background: var(--bad);
+}
+
+button.link {
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+code {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}

@@ -294,6 +294,20 @@
     {
       "name": "LLOUD",
       "notes": "Lisa's own management company, announced 2024-02-08"
+    },
+    {
+      "name": "S2 Entertainment",
+      "nativeName": "S2엔터테인먼트"
+    },
+    {
+      "name": "Blue Brown Records",
+      "notes": "CHECK: native name"
+    },
+    {
+      "name": "DSP Media",
+      "nativeName": "DSP미디어",
+      "parent": "RBW",
+      "notes": "CHECK: parent from 2022, when RBW acquired it"
     }
   ],
   "idols": [
@@ -4846,6 +4860,284 @@
       "nationalities": ["TH"],
       "aliases": ["Lalisa Manobal", "Lalisa Manoban", "Pranpriya Manobal"],
       "notes": "Born Pranpriya Manobal; legally changed her name to Lalisa. CHECK: birth city (Buriram Province; one source says Bangkok)"
+    },
+    {
+      "slug": "julie-2000",
+      "stageName": "Julie",
+      "nativeStageName": "쥴리",
+      "familyName": "Han",
+      "givenName": "Julie",
+      "nativeFamilyName": "한",
+      "nativeGivenName": "줄리",
+      "birthDate": "2000-03-29",
+      "birthCity": "Honolulu",
+      "birthCountry": "US",
+      "gender": "FEMALE",
+      "nationalities": ["US"],
+      "aliases": ["Julie Han", "Han Julie"],
+      "notes": "Former The Black Label trainee. CHECK: nationalities"
+    },
+    {
+      "slug": "natty-2002",
+      "stageName": "Natty",
+      "nativeStageName": "나띠",
+      "familyName": "Suputtipong",
+      "givenName": "Anatchaya",
+      "birthDate": "2002-05-30",
+      "birthCity": "Bangkok",
+      "birthCountry": "TH",
+      "gender": "FEMALE",
+      "nationalities": ["TH"],
+      "aliases": ["Anatchaya Suputtipong", "Anatchaya Suputtingpong"],
+      "notes": "Contestant on SIXTEEN and Idol School. CHECK: family name romanization"
+    },
+    {
+      "slug": "belle-2004",
+      "stageName": "Belle",
+      "nativeStageName": "벨",
+      "familyName": "Shim",
+      "givenName": "Hye-won",
+      "nativeFamilyName": "심",
+      "nativeGivenName": "혜원",
+      "birthDate": "2004-03-20",
+      "birthCity": "Seattle",
+      "birthCountry": "US",
+      "gender": "FEMALE",
+      "nationalities": ["US", "KR"],
+      "aliases": ["Anabelle Shim", "Shim Hyewon"],
+      "notes": "Birth date is the Korean date; it was March 19 in Seattle. CHECK: nationalities (described as Korean-American)"
+    },
+    {
+      "slug": "haneul-2005",
+      "stageName": "Haneul",
+      "nativeStageName": "하늘",
+      "familyName": "Won",
+      "givenName": "Ha-neul",
+      "nativeFamilyName": "원",
+      "nativeGivenName": "하늘",
+      "birthDate": "2005-05-25",
+      "birthCity": "Suwon",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Won Haneul"]
+    },
+    {
+      "slug": "jihyun-2004",
+      "stageName": "Ji Hyun",
+      "nativeStageName": "지현",
+      "familyName": "Choi",
+      "givenName": "Ji-hyun",
+      "nativeFamilyName": "최",
+      "nativeGivenName": "지현",
+      "birthDate": "2004-11-08",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Jihyun", "Choi Jihyun"],
+      "notes": "HEART OF WOMAN's leader; contestant on R U Next?. CHECK: birth city"
+    },
+    {
+      "slug": "chaei-2005",
+      "stageName": "Chaei",
+      "nativeStageName": "채이",
+      "familyName": "Yoon",
+      "givenName": "Soo-in",
+      "nativeFamilyName": "윤",
+      "nativeGivenName": "수인",
+      "birthDate": "2005-07-21",
+      "birthCity": "Osaka",
+      "birthCountry": "JP",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Yoon Sooin"],
+      "notes": "Contestant on Universe Ticket and Unpretty Rapstar: Hip Pop Princess. CHECK: nationalities (born in Osaka, listed as Korean)"
+    },
+    {
+      "slug": "ayne-2005",
+      "stageName": "Ayne",
+      "nativeStageName": "아인",
+      "familyName": "Han",
+      "givenName": "Jeong-yeon",
+      "nativeFamilyName": "한",
+      "nativeGivenName": "정연",
+      "birthDate": "2005-08-18",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Han Jeongyeon"],
+      "notes": "CHECK: birth city"
+    },
+    {
+      "slug": "liri-2007",
+      "stageName": "Liri",
+      "nativeStageName": "리리",
+      "familyName": "Lee",
+      "givenName": "Da-kyung",
+      "nativeFamilyName": "이",
+      "nativeGivenName": "다경",
+      "birthDate": "2007-02-12",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Lee Dakyung"],
+      "notes": "CHECK: birth city"
+    },
+    {
+      "slug": "liuyin-2007",
+      "stageName": "Liuyin",
+      "nativeStageName": "류인",
+      "familyName": "Pan",
+      "givenName": "Liuyin",
+      "birthDate": "2007-11-17",
+      "birthCity": "Rome",
+      "birthCountry": "IT",
+      "gender": "FEMALE",
+      "nationalities": ["IT"],
+      "aliases": ["Pan Liuyin"],
+      "notes": "Raised in Rome by a Chinese family. CHECK: Chinese name and nationalities"
+    },
+    {
+      "slug": "yeeun-2006",
+      "stageName": "Yeeun",
+      "nativeStageName": "예은",
+      "familyName": "Park",
+      "givenName": "Ye-eun",
+      "nativeFamilyName": "박",
+      "nativeGivenName": "예은",
+      "birthDate": "2006-12-21",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Park Yeeun"],
+      "notes": "UNCHILD's Yeeun; contestant on I-LAND 2. CHECK: birth city"
+    },
+    {
+      "slug": "heekie-2007",
+      "stageName": "Heekie",
+      "nativeStageName": "히키",
+      "givenName": "Heekie",
+      "birthDate": "2007-03-17",
+      "gender": "FEMALE",
+      "notes": "UNCHILD's leader; on hiatus for health reasons from June 2026, back in practice from 2026-12-05. CHECK: real name and nationality"
+    },
+    {
+      "slug": "tina-2008",
+      "stageName": "Tina",
+      "nativeStageName": "티나",
+      "givenName": "Tina",
+      "birthDate": "2008-03-09",
+      "gender": "FEMALE",
+      "notes": "Wikipedia gives her name in Chinese as 季娜. CHECK: real name and nationality"
+    },
+    {
+      "slug": "ako-2008",
+      "stageName": "Ako",
+      "nativeStageName": "아코",
+      "givenName": "Ako",
+      "birthDate": "2008-07-08",
+      "gender": "FEMALE",
+      "notes": "Wikipedia gives her name in Japanese as あこ. CHECK: real name and nationality"
+    },
+    {
+      "slug": "evon-2008",
+      "stageName": "Evon",
+      "nativeStageName": "이본",
+      "givenName": "Evon",
+      "birthDate": "2008-07-11",
+      "gender": "FEMALE",
+      "notes": "CHECK: real name and nationality"
+    },
+    {
+      "slug": "haeun-2009",
+      "stageName": "Haeun",
+      "nativeStageName": "하은",
+      "familyName": "Na",
+      "givenName": "Ha-eun",
+      "nativeFamilyName": "나",
+      "nativeGivenName": "하은",
+      "birthDate": "2009-01-16",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Na Haeun"],
+      "notes": "Former SM Entertainment trainee. CHECK: birth city"
+    },
+    {
+      "slug": "sunhye-2004",
+      "stageName": "Sunhye",
+      "nativeStageName": "선혜",
+      "familyName": "Jeong",
+      "givenName": "Sun-hye",
+      "nativeFamilyName": "정",
+      "nativeGivenName": "선혜",
+      "birthDate": "2004-04-12",
+      "birthCity": "Yangpyeong",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Jeong Sunhye", "Millow Jeong"],
+      "notes": "YOUNG POSSE's leader"
+    },
+    {
+      "slug": "yeonjung-2004",
+      "stageName": "Yeonjung",
+      "nativeStageName": "연정",
+      "familyName": "Wi",
+      "givenName": "Yeon-jung",
+      "nativeFamilyName": "위",
+      "nativeGivenName": "연정",
+      "birthDate": "2004-09-01",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Wi Yeonjung"],
+      "notes": "YOUNG POSSE's Yeonjung"
+    },
+    {
+      "slug": "jiana-2006",
+      "stageName": "Jiana",
+      "nativeStageName": "지아나",
+      "familyName": "Noh",
+      "givenName": "Ji-hyun",
+      "nativeFamilyName": "노",
+      "nativeGivenName": "지현",
+      "birthDate": "2006-02-02",
+      "birthCity": "Busan",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Noh Jihyun", "Olivia Noh"]
+    },
+    {
+      "slug": "doeun-2007",
+      "stageName": "Doeun",
+      "nativeStageName": "도은",
+      "familyName": "Kim",
+      "givenName": "Do-eun",
+      "nativeFamilyName": "김",
+      "nativeGivenName": "도은",
+      "birthDate": "2007-12-24",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Kim Doeun"]
+    },
+    {
+      "slug": "jieun-2009",
+      "stageName": "Jieun",
+      "nativeStageName": "지은",
+      "familyName": "Han",
+      "givenName": "Ji-eun",
+      "nativeFamilyName": "한",
+      "nativeGivenName": "지은",
+      "birthDate": "2009-11-05",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Han Jieun"],
+      "notes": "YOUNG POSSE's Jieun"
     }
   ],
   "acts": [
@@ -8991,6 +9283,177 @@
         {
           "idol": "lisa-1997",
           "joinDate": "2021-09-10"
+        }
+      ]
+    },
+    {
+      "slug": "kiss-of-life",
+      "kind": "GROUP",
+      "name": "KISS OF LIFE",
+      "nativeName": "키스 오브 라이프",
+      "debutDate": "2023-07-05",
+      "aliases": ["KIOF"],
+      "companies": [
+        {
+          "company": "S2 Entertainment",
+          "startDate": "2023-07-05"
+        }
+      ],
+      "members": [
+        {
+          "idol": "julie-2000",
+          "joinDate": "2023-07-05"
+        },
+        {
+          "idol": "natty-2002",
+          "joinDate": "2023-07-05"
+        },
+        {
+          "idol": "belle-2004",
+          "joinDate": "2023-07-05"
+        },
+        {
+          "idol": "haneul-2005",
+          "joinDate": "2023-07-05"
+        }
+      ]
+    },
+    {
+      "slug": "natty-solo",
+      "kind": "SOLO",
+      "name": "NATTY",
+      "nativeName": "나띠",
+      "debutDate": "2020-05-07",
+      "notes": "Debuted with single album 'NINETEEN'",
+      "companies": [
+        {
+          "company": "Swing Entertainment",
+          "startDate": "2020-05-07",
+          "endDate": "2022-07-11",
+          "notes": "CHECK: company and end date"
+        },
+        {
+          "company": "S2 Entertainment",
+          "startDate": "2022-07-12"
+        }
+      ],
+      "members": [
+        {
+          "idol": "natty-2002",
+          "joinDate": "2020-05-07"
+        }
+      ]
+    },
+    {
+      "slug": "heart-of-woman",
+      "kind": "GROUP",
+      "name": "HEART OF WOMAN",
+      "nativeName": "하트오브우먼",
+      "debutDate": "2026-05-28",
+      "aliases": ["H.O.W"],
+      "notes": "Debuted with album 'Heart Byte : Legacy'. CHECK: member details come from one fan profile",
+      "companies": [
+        {
+          "company": "Blue Brown Records",
+          "startDate": "2026-05-28"
+        }
+      ],
+      "members": [
+        {
+          "idol": "jihyun-2004",
+          "joinDate": "2026-05-28"
+        },
+        {
+          "idol": "chaei-2005",
+          "joinDate": "2026-05-28"
+        },
+        {
+          "idol": "ayne-2005",
+          "joinDate": "2026-05-28"
+        },
+        {
+          "idol": "liri-2007",
+          "joinDate": "2026-05-28"
+        },
+        {
+          "idol": "liuyin-2007",
+          "joinDate": "2026-05-28"
+        }
+      ]
+    },
+    {
+      "slug": "unchild",
+      "kind": "GROUP",
+      "name": "UNCHILD",
+      "nativeName": "언차일드",
+      "debutDate": "2026-04-21",
+      "notes": "Debuted with single album 'We Are UNCHILD'",
+      "companies": [
+        {
+          "company": "High Up Entertainment",
+          "startDate": "2026-04-21"
+        }
+      ],
+      "members": [
+        {
+          "idol": "yeeun-2006",
+          "joinDate": "2026-04-21"
+        },
+        {
+          "idol": "heekie-2007",
+          "joinDate": "2026-04-21"
+        },
+        {
+          "idol": "tina-2008",
+          "joinDate": "2026-04-21"
+        },
+        {
+          "idol": "ako-2008",
+          "joinDate": "2026-04-21"
+        },
+        {
+          "idol": "evon-2008",
+          "joinDate": "2026-04-21"
+        },
+        {
+          "idol": "haeun-2009",
+          "joinDate": "2026-04-21"
+        }
+      ]
+    },
+    {
+      "slug": "young-posse",
+      "kind": "GROUP",
+      "name": "YOUNG POSSE",
+      "nativeName": "영파씨",
+      "debutDate": "2023-10-18",
+      "notes": "Debuted with EP 'MACARONI CHEESE'; co-produced by Beats Entertainment. CHECK: member details come from one fan profile",
+      "companies": [
+        {
+          "company": "DSP Media",
+          "startDate": "2023-10-18"
+        }
+      ],
+      "members": [
+        {
+          "idol": "sunhye-2004",
+          "joinDate": "2023-10-18"
+        },
+        {
+          "idol": "yeonjung-2004",
+          "joinDate": "2023-10-18"
+        },
+        {
+          "idol": "jiana-2006",
+          "joinDate": "2023-10-18"
+        },
+        {
+          "idol": "doeun-2007",
+          "joinDate": "2023-10-18"
+        },
+        {
+          "idol": "jieun-2009",
+          "joinDate": "2023-10-18"
         }
       ]
     }

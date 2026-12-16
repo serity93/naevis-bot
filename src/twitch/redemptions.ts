@@ -159,13 +159,20 @@ export class RedemptionController {
           `@${viewer} there are no idols to pull yet, so your points were refunded.`,
         );
         return;
-      case "pulled":
+      case "pulled": {
+        // Timed from the pull itself, so the chat message and settling below
+        // don't push the result later than the overlay's reveal.
+        const revealAt = Date.now() + result.revealInMs;
+        // Sent only once the pull has worked, so it's never followed by a
+        // refund. The result itself stays hidden until the reveal.
+        await this.say(event.broadcasterName, `${viewer} is pulling a bias...`);
         await this.settle(event, "FULFILLED");
         // Held until the overlay's drum roll ends, so chat doesn't give the
         // result away before it's shown on stream.
-        await new Promise((resolve) => setTimeout(resolve, result.revealInMs));
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, revealAt - Date.now())));
         await this.say(event.broadcasterName, `@${viewer} pulled ${result.text}!`);
         return;
+      }
     }
   }
 

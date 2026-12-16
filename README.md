@@ -418,9 +418,12 @@ shakes harder and harder over a 3.5-second drum roll. At the end of the roll
 it's replaced by the idol card: "<viewer> has pulled", the gif, and the act
 and name in large bold text, popping in with a cymbal crash, a fanfare and a
 burst of confetti. The card stays up for 7 seconds. Pulls queue and play one
-at a time. The bot holds back its chat announcement until the pull is
-revealed on the overlay, so chat doesn't spoil the drum roll. The timings are
-in `PULL_TIMING` in `src/core/overlay/bus.ts`.
+at a time. The timings are in `PULL_TIMING` in `src/core/overlay/bus.ts`.
+
+In chat, the bot posts "<viewer> is pulling a bias..." as soon as the pull is
+made, then "@<viewer> pulled <act> <name>!" once the overlay reveals it, so
+chat doesn't spoil the drum roll. A pull that can't happen (no idols
+imported, or an error) gets a refund message instead of either of these.
 
 **Sounds.** Both sounds are synthesized in the browser, so there's nothing to
 download. To use your own instead, put `drumroll.mp3` and/or `celebrate.mp3`

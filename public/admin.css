@@ -9,6 +9,13 @@
   --ok: #1f7a4d;
   --bad: #b3261e;
   --on-accent: #fff;
+  /* Rarity colours, darkened where needed so they read on a light page. The
+     overlay's brighter versions are in src/core/idols/rarity.ts. */
+  --r-common: #6b6676;
+  --r-uncommon: #1f8a4c;
+  --r-rare: #1f6fd1;
+  --r-epic: #8a3fd9;
+  --r-legendary: #c86a00;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,6 +30,11 @@
     --bad: #ff8a80;
     /* The dark theme's accents are light, so white text on them is unreadable. */
     --on-accent: #23101c;
+    --r-common: #d6d2df;
+    --r-uncommon: #4ade80;
+    --r-rare: #5aa9ff;
+    --r-epic: #c08bff;
+    --r-legendary: #ffa940;
   }
 }
 
@@ -49,6 +61,34 @@ header h1 {
   font-size: 18px;
 }
 
+header .brand {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+
+header nav {
+  display: flex;
+  gap: 4px;
+}
+
+header nav a {
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+header nav a:hover {
+  color: var(--fg);
+}
+
+header nav a.active {
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 600;
+}
+
 header form {
   display: flex;
   gap: 12px;
@@ -60,6 +100,10 @@ main {
   max-width: 760px;
   margin: 0 auto;
   padding: 24px;
+}
+
+main.wide {
+  max-width: 1200px;
 }
 
 main.narrow {
@@ -148,6 +192,181 @@ button {
 
 button.danger {
   background: var(--bad);
+}
+
+button.secondary {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+select {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+a {
+  color: var(--accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+label.inline,
+label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+label.check {
+  align-self: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* --- Rarity ---------------------------------------------------------------- */
+
+.rarity {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rarity-common {
+  --tier: var(--r-common);
+}
+.rarity-uncommon {
+  --tier: var(--r-uncommon);
+}
+.rarity-rare {
+  --tier: var(--r-rare);
+}
+.rarity-epic {
+  --tier: var(--r-epic);
+}
+.rarity-legendary {
+  --tier: var(--r-legendary);
+}
+
+span.rarity {
+  color: var(--tier);
+}
+
+.tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.tiers a {
+  color: inherit;
+  text-decoration: none;
+}
+
+table.odds {
+  margin-bottom: 12px;
+  border-collapse: collapse;
+}
+
+table.odds th,
+table.odds td {
+  padding: 4px 16px 4px 0;
+  text-align: left;
+}
+
+table.odds th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+table.odds input {
+  width: 80px;
+}
+
+/* --- Media page ------------------------------------------------------------ */
+
+.filters {
+  align-items: end;
+  margin: 12px 0;
+}
+
+.toolbar {
+  margin: 0 0 16px;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.media-card {
+  margin: 0;
+  overflow: hidden;
+  border: 2px solid var(--tier);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.media-card.disabled {
+  opacity: 0.55;
+}
+
+.media-card .thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 150px;
+  background: #000;
+}
+
+.media-card .thumb img,
+.media-card .thumb video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.media-card figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  font-size: 13px;
+}
+
+.media-card figcaption .hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-card select {
+  margin-top: 2px;
+  border-color: var(--tier);
+  color: var(--tier);
+  font-weight: 600;
+}
+
+.pager {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  align-items: center;
+  margin: 0 0 16px;
+  color: var(--muted);
 }
 
 button.link {

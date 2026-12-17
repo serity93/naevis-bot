@@ -1,9 +1,11 @@
-// The overlay's two sounds: a drum roll under the teaser, and a cymbal crash
-// with a short fanfare at the reveal. Both are synthesized with Web Audio, so
-// there's nothing to download or license. Dropping your own files at
+// The overlay's sounds: a drum roll under the teaser, a bell as the teaser
+// flashes the pulled rarity, and a cymbal crash with a short fanfare at the
+// reveal. All are synthesized with Web Audio, so there's nothing to download
+// or license. Dropping your own files at
 //   media/sounds/drumroll.mp3   (cut off at the reveal, so ~3.5 s is ideal)
+//   media/sounds/flash.mp3      (the same for every rarity)
 //   media/sounds/celebrate.mp3
-// replaces either one. The overlay asks the server which exist when it loads,
+// replaces any of them. The overlay asks the server which exist when it loads,
 // so reload the OBS source after adding or changing them.
 //
 // OBS browser sources may play audio without a click. A normal browser tab
@@ -142,6 +144,26 @@ window.Sounds = (() => {
     }
   }
 
+  // The teaser's flash, just before the reveal: a bright bell, pitched up a
+  // step for each star, with sparkles from epic up. Legendary rings twice, in
+  // time with its second pulse.
+  function synthFlash(c, stars) {
+    const t = c.currentTime + 0.01;
+    const freq = 587.33 * 2 ** (((stars - 1) * 3) / 12); // D5, up a minor third a star
+    const ring = (at, level) => {
+      tone(c, freq, at, 0.9, level, "sine");
+      tone(c, freq * 2.01, at, 0.5, level * 0.35, "sine");
+      tone(c, freq * 3.02, at, 0.25, level * 0.12, "triangle");
+    };
+    ring(t, 0.22 + stars * 0.03);
+    if (stars >= 5) ring(t + 0.22, 0.32);
+    if (stars >= 4) {
+      for (let i = 0; i < 6 + stars * 2; i++) {
+        tone(c, 2200 + Math.random() * 2600, t + 0.05 + Math.random() * 0.5, 0.2, 0.045, "sine");
+      }
+    }
+  }
+
   function playFile(url, maxSeconds) {
     const el = new Audio(url);
     el.play().catch(() => {});
@@ -158,6 +180,12 @@ window.Sounds = (() => {
       if (files.celebrate) return playFile(files.celebrate);
       const c = audio();
       if (c) synthCelebrate(c);
+    },
+    // stars: the pulled tier, 1 (common) to 5 (legendary).
+    flash(stars) {
+      if (files.flash) return playFile(files.flash);
+      const c = audio();
+      if (c) synthFlash(c, stars);
     },
   };
 })();

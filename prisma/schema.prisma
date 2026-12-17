@@ -359,12 +359,26 @@ model ActAlias {
   @@index([alias])
 }
 
+// Gacha tiers, lowest first. Display (stars, colours, labels) and the default
+// pull odds live in src/core/idols/rarity.ts.
+enum Rarity {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+}
+
 // A gif or clip shown on the stream overlay when this idol is pulled in this
 // act. Keyed on idol and act rather than on a membership, because the idol
 // import deletes and recreates a membership whenever its join date is
 // corrected, and a rejoining member has two. Rows mirror the files under
 // MEDIA_DIR/gifs/<actSlug>/<idolSlug>/ and are written by the media sync: a file
 // that disappears disables its row rather than deleting it.
+//
+// Rarity is set in the admin portal rather than by folder, so re-rating a file
+// never moves it. The row is found by its path, though, so renaming or moving a
+// file makes a new row at COMMON and disables the old one.
 model IdolMedia {
   id        String   @id @default(cuid())
   idolId    String
@@ -374,11 +388,13 @@ model IdolMedia {
   path      String   @unique // relative to MEDIA_DIR, always with forward slashes
   mimeType  String
   enabled   Boolean  @default(true)
+  rarity    Rarity   @default(COMMON)
   createdAt DateTime @default(now())
 
   pulls IdolPull[]
 
   @@index([idolId, actId])
+  @@index([enabled, rarity])
 }
 
 enum PullSource {
@@ -399,6 +415,10 @@ model IdolPull {
   userId       String?
   user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
   source       PullSource
+  // The tier the pull rolled, which is also its media's tier at the time.
+  // Copied rather than read through mediaId, so re-rating a gif later doesn't
+  // rewrite what someone already pulled.
+  rarity       Rarity
   // EventSub delivers at least once. Unique so a redelivered redemption can't
   // pull, and announce, a second time.
   redemptionId String?    @unique

@@ -13,6 +13,7 @@ const HEARTBEAT_MS = 15_000;
 const SOUND_FILES = {
   drumroll: `${SOUNDS_FOLDER}/drumroll.mp3`,
   celebrate: `${SOUNDS_FOLDER}/celebrate.mp3`,
+  flash: `${SOUNDS_FOLDER}/flash.mp3`,
 } as const;
 
 function tokenMatches(given: unknown): boolean {

@@ -1,9 +1,13 @@
 // OBS browser source for bias pulls. Listens to the bot's event stream and
 // plays each pull in two stages, one pull at a time:
 //
-//   1. "<user> is pulling a bias..." shakes harder and harder over a drum roll.
-//   2. At the end of the roll it's swapped for the idol card, popping in with
-//      a cymbal crash, a fanfare and a burst of confetti.
+//   1. "<user> is pulling a bias..." shakes harder and harder over a drum roll,
+//      its border and glow cycling through every rarity's colour faster and
+//      brighter, like a loot box charging up. Just before the end it stops
+//      dead and flashes the colour of the rarity that was pulled.
+//   2. At the end of the roll it's swapped for the idol card, in that rarity's
+//      colour, popping in with a cymbal crash, a fanfare and a burst of
+//      confetti.
 //
 // The server sends the stage lengths with each pull, because it uses them to
 // hold the chat announcement until the reveal.
@@ -16,6 +20,14 @@
 
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // How long the teaser shows the pulled rarity's colour before the reveal.
+  // Taken out of the end of the drum roll, never added to it: the server times
+  // the chat announcement by the roll's length.
+  const SETTLE_MS = 700;
+
+  // For a pull from a bot older than rarities, should one still be queued.
+  const FALLBACK_RARITY = { key: "COMMON", label: "COMMON", stars: 1, color: "#e9e6f0" };
+
   // textContent throughout: names come from the database and viewers'
   // display names, never as markup.
   function el(tag, className, text) {
@@ -25,9 +37,9 @@
     return node;
   }
 
-  function slot(card) {
+  function slot(...children) {
     const wrapper = el("div", "slot");
-    wrapper.append(card);
+    wrapper.append(...children);
     stage.append(wrapper);
     return wrapper;
   }
@@ -67,6 +79,31 @@
     return () => cancelAnimationFrame(frame);
   }
 
+  // Spins the rainbow border and glow (overlay.css draws them from --angle and
+  // --charge) until the returned function is called. Both speed up and
+  // brighten over durationMs, in step with the shake.
+  function shimmer(target, durationMs) {
+    const start = performance.now();
+    let last = start;
+    let angle = Math.random() * 360;
+    let frame = 0;
+    const tick = (now) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      const degreesPerSecond = 160 + 1100 * progress ** 2;
+      angle = (angle + (degreesPerSecond * (now - last)) / 1000) % 360;
+      last = now;
+      target.style.setProperty("--angle", `${angle}deg`);
+      target.style.setProperty("--charge", progress.toFixed(3));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }
+
+  function rarityClass(rarity) {
+    return `rarity-${rarity.key.toLowerCase()}`;
+  }
+
   function teaserCard(name) {
     const card = el("div", "card teaser");
     const dots = el("span", "dots");
@@ -75,12 +112,15 @@
     return card;
   }
 
-  function revealCard(name, event, media) {
-    const card = el("div", media ? "card reveal" : "card reveal text-only");
+  function revealCard(name, event, media, rarity) {
+    const card = el("div", `card reveal ${rarityClass(rarity)}${media ? "" : " text-only"}`);
+    card.style.setProperty("--tier", rarity.color);
+    card.style.setProperty("--power", rarity.stars);
     const headline = el("div", "headline");
     headline.append(el("span", "user", name), " has pulled");
     card.append(headline);
     if (media) card.append(media);
+    card.append(el("div", "stars", `${"★".repeat(rarity.stars)} ${rarity.label}`));
     card.append(el("div", "idol", event.text));
     if (event.note) card.append(el("div", "note", event.note));
     return card;
@@ -120,32 +160,55 @@
       media.addEventListener("error", () => media.remove(), { once: true });
     }
 
-    // Stage 1: the teaser and drum roll.
+    const rarity = event.rarity ?? FALLBACK_RARITY;
+    const settleMs = Math.min(SETTLE_MS, event.drumrollMs * 0.3);
+    const chargeMs = event.drumrollMs - settleMs;
+
+    // Stage 1a: the teaser and drum roll, shimmering through every rarity.
+    // The glow is its own layer under the card, so it lights up around the
+    // card without washing out the text.
     const teaser = teaserCard(name);
-    const teaserSlot = slot(teaser);
+    const teaserSlot = slot(el("div", "glow"), teaser);
+    teaserSlot.classList.add("rolling");
     Sounds.drumroll(event.drumrollMs / 1000);
-    const stopShaking = shake(teaserSlot, event.drumrollMs);
-    await wait(event.drumrollMs);
+    const stopShaking = shake(teaserSlot, chargeMs);
+    const stopShimmer = shimmer(teaserSlot, chargeMs);
+    await wait(chargeMs);
+
+    // Stage 1b: it stops dead and flashes the pulled rarity's colour.
+    stopShaking();
+    stopShimmer();
+    teaserSlot.style.transform = "";
+    teaserSlot.style.setProperty("--tier", rarity.color);
+    teaserSlot.style.setProperty("--power", rarity.stars);
+    teaserSlot.classList.replace("rolling", "settle");
+    teaserSlot.classList.add(rarityClass(rarity));
+    teaserSlot.append(el("div", "flash"));
+    Sounds.flash(rarity.stars);
+    await wait(settleMs);
 
     // Stage 2: the reveal. The teaser shrinks away as the idol card pops in
     // over it.
-    stopShaking();
-    teaser.classList.add("vanish");
+    teaserSlot.classList.add("vanish");
     setTimeout(() => teaserSlot.remove(), 220);
 
-    const reveal = revealCard(name, event, media);
+    const reveal = revealCard(name, event, media, rarity);
     slot(reveal);
     fitOneLine(reveal.querySelector(".idol"), reveal);
     if (media instanceof HTMLVideoElement) media.play().catch(() => {});
     Sounds.celebrate();
     // Once the card has layout, burst from its middle, with a second, wider
-    // puff a beat later.
+    // puff a beat later. Rarer pulls throw more, partly in their own colour,
+    // and a legendary gets a third.
     requestAnimationFrame(() => {
       const box = reveal.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
-      Confetti.burst(x, y, 200, 1);
-      setTimeout(() => Confetti.burst(x, y - box.height * 0.2, 120, 1.35), 140);
+      const more = 1 + (rarity.stars - 1) * 0.2;
+      const tint = rarity.stars > 1 ? rarity.color : null;
+      Confetti.burst(x, y, Math.round(200 * more), 1, tint);
+      setTimeout(() => Confetti.burst(x, y - box.height * 0.2, Math.round(120 * more), 1.35, tint), 140);
+      if (rarity.stars >= 5) setTimeout(() => Confetti.burst(x, y, 220, 1.6, tint), 420);
     });
 
     await wait(event.revealMs);

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db/client.js";
+import type { RarityWeights } from "../idols/rarity.js";
 
 // Every runtime setting and the shape of its value. A key is added here
 // before it's used anywhere, so a typo is a type error rather than a setting
@@ -9,6 +10,9 @@ export interface SettingValues {
   // because Twitch only lets the app that created a reward settle its
   // redemptions.
   "twitch.biasPullReward": { broadcasterId: string; rewardId: string };
+  // Relative odds of each rarity on a bias pull. Unset means
+  // DEFAULT_RARITY_WEIGHTS.
+  "pull.rarityWeights": RarityWeights;
 }
 
 export type SettingKey = keyof SettingValues;

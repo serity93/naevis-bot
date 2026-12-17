@@ -20,7 +20,7 @@
     "ai:smoke": "tsx scripts/ai-smoke.ts",
     "idols:import": "tsx scripts/import-idols.ts",
     "lint": "eslint .",
-    "test": "node --import tsx --test src/core/biases/format.test.ts",
+    "test": "node --import tsx --test src/core/biases/format.test.ts src/core/idols/rarity.test.ts",
     "format": "prettier --write ."
   },
   "dependencies": {

@@ -438,21 +438,26 @@ needs that HTTPS address: Twitch only accepts plain `http` redirects for
    also posts the pull and its result in the streamer's chat.
 
 **What a pull looks like.** "<viewer> is pulling a bias..." appears and
-shakes harder and harder over a 3.5-second drum roll. At the end of the roll
-it's replaced by the idol card: "<viewer> has pulled", the gif, and the act
-and name in large bold text, popping in with a cymbal crash, a fanfare and a
-burst of confetti. The card stays up for 7 seconds. Pulls queue and play one
+shakes harder and harder over a 3.5-second drum roll, its border and glow
+cycling through every rarity's colour faster and brighter, like a loot box
+charging up. About 0.7 seconds before the end it stops dead and flashes the
+colour of the rarity that was pulled, with a bell that rings higher the rarer
+it is. Then it's replaced by the idol card in that colour: "<viewer> has
+pulled", the gif, the rarity's stars, and the act and name in large bold text,
+popping in with a cymbal crash, a fanfare and a burst of confetti (more of it,
+partly in the rarity's colour, for rarer pulls). The card stays up for 7 seconds. Pulls queue and play one
 at a time. The timings are in `PULL_TIMING` in `src/core/overlay/bus.ts`.
 
 In chat, the bot posts "<viewer> is pulling a bias..." as soon as the pull is
-made, then "@<viewer> pulled <act> <name>!" once the overlay reveals it, so
+made, then "@<viewer> pulled ★★★★ EPIC <act> <name>!" once the overlay reveals it, so
 chat doesn't spoil the drum roll. A pull that can't happen (no idols
 imported, no idol with a gif yet, or an error) gets a refund message instead
 of either of these.
 
-**Sounds.** Both sounds are synthesized in the browser, so there's nothing to
-download. To use your own instead, put `drumroll.mp3` and/or `celebrate.mp3`
-in `media/sounds/` and reload the OBS source. The drum roll is cut off at the
+**Sounds.** All the sounds are synthesized in the browser, so there's nothing
+to download. To use your own instead, put `drumroll.mp3`, `flash.mp3` (the
+rarity flash, the same file for every rarity) and/or `celebrate.mp3` in
+`media/sounds/` and reload the OBS source. The drum roll is cut off at the
 reveal, so a file of about 3.5 seconds fits best.
 
 **Gifs.** Put files in `media/gifs/<actSlug>/<idolSlug>/`, using the slugs
@@ -464,6 +469,23 @@ the admin page, which also runs on every start. The page lists folders that
 don't match an idol in that act, so a typo doesn't go unnoticed. Only idols with
 at least one file can be pulled, so the pool grows as you add files. Deleting a file disables it at the next
 sync. `media/` is not committed to git.
+
+**Rarities.** Every gif has a rarity: Common ★ (white), Uncommon ★★ (green),
+Rare ★★★ (blue), Epic ★★★★ (purple) or Legendary ★★★★★ (orange). Set them on
+the admin portal's **Media** page, which shows every gif with a rarity picker
+and can filter by act and rarity. New files start as Common. Rarities are kept
+in the database rather than in the folders, so the folder layout above doesn't
+change. They're matched to files by path, though: renaming or moving a file
+makes it a new Common file, and the old name drops out at the next sync.
+
+Each pull rolls a rarity first, then picks an idol with a gif of that rarity
+(each idol equally likely, however many gifs they have), then one of their
+gifs of that rarity. The odds are set under **Pull odds** on the admin page as
+relative weights, 60 / 25 / 10 / 4 / 1 by default. A rarity with no gifs yet
+is skipped and its share goes to the others, so until you rate anything every
+pull is Common. Each pull records the rarity it rolled, so re-rating a gif
+later doesn't change past pulls. The **Test** button can force a rarity, to
+check how each one looks on the overlay.
 
 For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`
 works without Tailscale: add `http://localhost:8080/auth/callback` as a

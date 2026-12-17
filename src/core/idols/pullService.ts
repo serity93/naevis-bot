@@ -1,4 +1,12 @@
 import { prisma } from "../../db/client.js";
+import { getSetting } from "../settings/settingsService.js";
+import {
+  DEFAULT_RARITY_WEIGHTS,
+  RARITY_KEYS,
+  rollRarity,
+  type Rarity,
+  type RarityWeights,
+} from "./rarity.js";
 
 // One gacha pull: an idol in one specific act. The pool is every membership,
 // past and present, so an idol in a group, a sub-unit and a solo career is
@@ -35,12 +43,9 @@ function toPull(row: PullRow): IdolPull {
   };
 }
 
-// Picks a membership uniformly at random. Returns null when no idol data has
-// been imported, or with withMedia, when no idol has an enabled gif yet.
-// Nothing is recorded: a pull is just a fetch for now.
-export async function pullRandomIdol(options: { withMedia?: boolean } = {}): Promise<IdolPull | null> {
-  if (options.withMedia) return pullRandomIdolWithMedia();
-
+// Picks a membership uniformly at random, for the !idol command. Returns null
+// when no idol data has been imported. Nothing is recorded: it's just a fetch.
+export async function pullRandomIdol(): Promise<IdolPull | null> {
   const count = await prisma.actMembership.count();
   if (count === 0) return null;
 
@@ -54,23 +59,59 @@ export async function pullRandomIdol(options: { withMedia?: boolean } = {}): Pro
   return membership ? toPull(membership) : null;
 }
 
-// The same pull, limited to idol-in-act pairs with at least one enabled gif or
-// clip, for the bias pull, so every pull shows one. Uniform over pairs,
-// not files, so an idol with six gifs is no likelier than one with one.
-async function pullRandomIdolWithMedia(): Promise<IdolPull | null> {
+// The tiers that have at least one enabled file, and so can be pulled.
+export async function availableRarities(): Promise<Set<Rarity>> {
+  const tiers = await prisma.idolMedia.groupBy({ by: ["rarity"], where: { enabled: true } });
+  return new Set(tiers.map((t) => t.rarity));
+}
+
+// The odds set in the portal, or the defaults until someone sets them. A
+// stored value that has stopped making sense also falls back to the defaults.
+export async function getRarityWeights(): Promise<RarityWeights> {
+  const stored = await getSetting("pull.rarityWeights");
+  if (!stored) return DEFAULT_RARITY_WEIGHTS;
+  const valid = RARITY_KEYS.every((key) => Number.isInteger(stored[key]) && stored[key] >= 0);
+  return valid && RARITY_KEYS.some((key) => stored[key] > 0) ? stored : DEFAULT_RARITY_WEIGHTS;
+}
+
+export interface RarityPull {
+  pull: IdolPull;
+  rarity: Rarity;
+}
+
+export type RarityPullOutcome =
+  | ({ status: "pulled" } & RarityPull)
+  // No enabled file at all, or none in the forced tier.
+  | { status: "no_media" };
+
+// The bias pull: rolls a tier by the portal's odds (or takes forceRarity, for
+// the portal's Test button), then picks an idol-in-act pair with an enabled
+// file of that tier, so every pull shows one. Uniform over pairs, not files,
+// so an idol with six epic gifs is no likelier than one with one.
+export async function pullRandomIdolWithMedia(forceRarity?: Rarity): Promise<RarityPullOutcome> {
+  const available = await availableRarities();
+  const rarity = forceRarity
+    ? available.has(forceRarity)
+      ? forceRarity
+      : null
+    : rollRarity(await getRarityWeights(), available);
+  if (!rarity) return { status: "no_media" };
+
   const pairs = await prisma.idolMedia.findMany({
-    where: { enabled: true },
+    where: { enabled: true, rarity },
     distinct: ["idolId", "actId"],
     select: { idolId: true, actId: true },
   });
-  if (pairs.length === 0) return null;
+  // Only empty if the tier's last file was re-rated or synced away since the
+  // roll.
+  if (pairs.length === 0) return { status: "no_media" };
   const pair = pairs[Math.floor(Math.random() * pairs.length)]!;
   // The media sync only adds files for a membership that exists.
   const membership = await prisma.actMembership.findFirst({
     where: { idolId: pair.idolId, actId: pair.actId },
     select: pullSelect,
   });
-  return membership ? toPull(membership) : null;
+  return membership ? { status: "pulled", pull: toPull(membership), rarity } : { status: "no_media" };
 }
 
 // "aespa Winter" for a group or sub-unit, "SOLOIST IU" for a solo career. A

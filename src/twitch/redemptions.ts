@@ -4,6 +4,7 @@ import { EventSubWsListener } from "@twurple/eventsub-ws";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
 import { BIAS_CONGRATS, performBiasPull, type BiasPullResult } from "../core/idols/biasPullService.js";
+import { formatRarity, type Rarity } from "../core/idols/rarity.js";
 import { deleteSetting, getSetting, setSetting } from "../core/settings/settingsService.js";
 import { BROADCASTER_SCOPES } from "./scopes.js";
 
@@ -191,7 +192,7 @@ export class RedemptionController {
     await betweenMessages?.();
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, revealAt - Date.now())));
     const congrats = result.isBias ? ` ${BIAS_CONGRATS}` : "";
-    await this.say(channel, `@${viewer} pulled ${result.text}!${congrats}`);
+    await this.say(channel, `@${viewer} pulled ${formatRarity(result.rarity)} ${result.text}!${congrats}`);
   }
 
   // The portal's Test button: a pull shown on the overlay and announced in the
@@ -199,10 +200,11 @@ export class RedemptionController {
   // credited to the admin who pressed it. No reward or points are involved, so
   // it works before the reward exists. The result message is sent in the
   // background, after the reveal; this returns once the first one is sent.
-  async testPull(admin: {
-    userId: string;
-    login: string;
-  }): Promise<{ result: BiasPullResult; channel: string }> {
+  // forceRarity skips the roll, to preview one tier on the overlay.
+  async testPull(
+    admin: { userId: string; login: string },
+    forceRarity?: Rarity,
+  ): Promise<{ result: BiasPullResult; channel: string }> {
     const channel = this.broadcasterLogin ?? config.TWITCH_CHANNELS[0]!;
     const viewer = await this.apiClient.users
       .getUserById(admin.userId)
@@ -211,6 +213,7 @@ export class RedemptionController {
     const result = await performBiasPull({
       source: "TEST",
       twitchUser: { id: admin.userId, displayName: viewer },
+      ...(forceRarity ? { forceRarity } : {}),
     });
     if (result.status === "pulled") {
       let firstSent!: () => void;

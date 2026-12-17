@@ -18,6 +18,9 @@ export interface OverlayPullEvent {
   mediaUrl: string | null; // null shows a text-only card
   mimeType: string | null;
   note: string | null; // a line under the idol, e.g. for pulling a bias
+  // The tier the pull rolled. Sent with the pull rather than at the reveal,
+  // because the teaser flashes its colour just before the reveal.
+  rarity: { key: string; label: string; stars: number; color: string };
   drumrollMs: number;
   revealMs: number;
   exitMs: number;

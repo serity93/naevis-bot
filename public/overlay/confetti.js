@@ -27,7 +27,8 @@ window.Confetti = (() => {
 
   // count pieces from (x, y), thrown outwards in every direction but leaning
   // upwards, so they rise first and rain down around the card.
-  function burst(x, y, count = 180, power = 1) {
+  // tint, when given, is mixed in as half the pieces: the pulled tier's colour.
+  function burst(x, y, count = 180, power = 1, tint = null) {
     for (let i = 0; i < count; i++) {
       const angle = rand(0, Math.PI * 2);
       const speed = rand(350, 1100) * power;
@@ -38,7 +39,7 @@ window.Confetti = (() => {
         vy: Math.sin(angle) * speed * 0.8 - rand(300, 700) * power,
         size: rand(7, 14),
         ratio: rand(0.4, 0.7), // height as a share of width
-        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        color: tint && Math.random() < 0.5 ? tint : COLORS[Math.floor(Math.random() * COLORS.length)],
         round: Math.random() < 0.2,
         rotation: rand(0, Math.PI * 2),
         spin: rand(-12, 12),

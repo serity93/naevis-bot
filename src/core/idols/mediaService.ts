@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "../../db/client.js";
 import { config } from "../../config.js";
+import type { Rarity } from "./rarity.js";
 
 // Files the overlay can play. GIFs render as <img>, the rest as <video>.
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -121,10 +122,10 @@ export interface PickedMedia {
   mimeType: string;
 }
 
-// A random enabled gif or clip for this idol in this act, or null when none
-// has been added yet and the overlay should show a text-only card.
-export async function pickMedia(idolId: string, actId: string): Promise<PickedMedia | null> {
-  const where = { idolId, actId, enabled: true };
+// A random enabled gif or clip of this tier for this idol in this act, or null
+// when there's none and the overlay should show a text-only card.
+export async function pickMedia(idolId: string, actId: string, rarity: Rarity): Promise<PickedMedia | null> {
+  const where = { idolId, actId, rarity, enabled: true };
   const count = await prisma.idolMedia.count({ where });
   if (count === 0) return null;
   return prisma.idolMedia.findFirst({

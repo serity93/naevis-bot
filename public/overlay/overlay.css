@@ -16,6 +16,20 @@ body {
   justify-content: center;
 }
 
+/* Driven from overlay.js while the teaser charges up, and animated by CSS on
+   a legendary card. Registered so they interpolate and can be used in calc(). */
+@property --angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --charge {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 /* Above the cards, so the burst flies over the reveal rather than behind it. */
 #confetti {
   position: absolute;
@@ -35,6 +49,7 @@ body {
 }
 
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -94,8 +109,106 @@ body {
   }
 }
 
-.teaser.vanish {
+.slot.vanish {
   animation: teaser-out 200ms ease-in forwards;
+}
+
+/* --- Teaser: charging up and the rarity flash ---------------------------- */
+
+/* Every rarity's colour, lowest first, around a ring. Keep in step with
+   RARITIES in src/core/idols/rarity.ts. */
+.slot.rolling .glow,
+.slot.rolling .teaser::before {
+  background: conic-gradient(from var(--angle), #e9e6f0, #4ade80, #3b9bff, #b46bff, #ff9a2e, #e9e6f0);
+}
+
+/* The border: a ring over the card's own, cut out of a filled box. */
+.slot.rolling .teaser,
+.slot.settle .teaser {
+  border-color: transparent;
+}
+
+.slot.rolling .teaser::before,
+.slot.settle .teaser::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  padding: 3px;
+  border-radius: inherit;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* The glow: the same ring, blurred, under the card. Its own element rather
+   than a pseudo-element of the card, so it stays behind the card's
+   background instead of lighting up the text. */
+.glow {
+  position: absolute;
+  inset: -3px;
+  border-radius: 24px;
+  pointer-events: none;
+}
+
+.slot.rolling .glow {
+  filter: blur(calc(10px + 26px * var(--charge)));
+  opacity: calc(0.3 + 0.65 * var(--charge));
+}
+
+/* Stopped dead on the pulled rarity. --tier is its colour and --power its
+   stars, 1 to 5: the rarer, the bigger the glow and flash. */
+.slot.settle .teaser::before {
+  background: var(--tier);
+}
+
+.slot.settle .glow {
+  background: var(--tier);
+  filter: blur(calc(14px + 6px * var(--power)));
+  opacity: 1;
+}
+
+.slot.settle .teaser {
+  animation: settle-bump 380ms cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+
+@keyframes settle-bump {
+  40% {
+    transform: scale(calc(1.04 + 0.015 * var(--power)));
+  }
+}
+
+/* A burst of light from the card: white at its heart, the rarity's colour at
+   its edge. Drawn over the card, so for a moment it washes the text out. */
+.flash {
+  position: absolute;
+  inset: -60px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), var(--tier) 45%, transparent 100%);
+  pointer-events: none;
+  opacity: 0;
+  animation: flash 650ms ease-out forwards;
+}
+
+@keyframes flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  15% {
+    opacity: calc(0.5 + 0.1 * var(--power));
+  }
+  100% {
+    opacity: 0;
+    transform: scale(calc(1.1 + 0.15 * var(--power)));
+  }
+}
+
+/* A legendary flashes twice. */
+.slot.rarity-legendary .flash {
+  animation: flash 330ms ease-out 2 forwards;
 }
 
 @keyframes teaser-out {
@@ -109,6 +222,10 @@ body {
 
 .reveal {
   padding: 22px 26px 28px;
+  border-color: var(--tier);
+  box-shadow:
+    0 12px 48px rgba(0, 0, 0, 0.45),
+    0 0 calc(8px + 8px * var(--power)) calc(1px * var(--power)) var(--tier);
   animation: reveal-pop 650ms cubic-bezier(0.18, 1.5, 0.4, 1) both;
 }
 
@@ -161,6 +278,45 @@ body {
   paint-order: stroke fill;
   -webkit-text-stroke: 6px rgba(20, 10, 30, 0.9);
   text-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* "★★★★ EPIC", in the rarity's colour, just above the name. */
+.reveal .stars {
+  margin-bottom: -8px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--tier);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px rgba(20, 10, 30, 0.9);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* A legendary card's border is a slowly turning band of gold. */
+.reveal.rarity-legendary {
+  border-color: transparent;
+}
+
+.reveal.rarity-legendary::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  padding: 3px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--angle), #ff9a2e, #ffe39a, #ff9a2e, #ff6a00, #ff9a2e);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: spin 2.4s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    --angle: 360deg;
+  }
 }
 
 /* Subtext under the name, e.g. congratulating a viewer who pulled one of

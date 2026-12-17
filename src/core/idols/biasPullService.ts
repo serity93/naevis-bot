@@ -4,7 +4,8 @@ import { isBias } from "../biases/biasService.js";
 import { overlayBus, PULL_TIMING } from "../overlay/bus.js";
 import { recordUserSeen } from "../users/userService.js";
 import { mediaUrl, pickMedia } from "./mediaService.js";
-import { formatPull, pullRandomIdol, type IdolPull } from "./pullService.js";
+import { formatPull, pullRandomIdolWithMedia, type IdolPull } from "./pullService.js";
+import { rarityInfo, type Rarity } from "./rarity.js";
 
 // Shown under the idol on the overlay and added to the chat announcement when
 // the viewer pulls one of their own biases.
@@ -17,12 +18,16 @@ export interface BiasPullRequest {
   // The channel point redemption id, which makes a redelivered EventSub
   // notification a no-op.
   redemptionId?: string;
+  // Skips the roll and pulls from this tier. Only the portal's Test button
+  // sets it, so each tier's look can be checked on the overlay.
+  forceRarity?: Rarity;
 }
 
 export type BiasPullResult =
   | {
       status: "pulled";
       pull: IdolPull;
+      rarity: Rarity;
       text: string;
       // The pulled idol, in this act, is one of the viewer's biases.
       isBias: boolean;
@@ -31,17 +36,19 @@ export type BiasPullResult =
       revealInMs: number;
     }
   | { status: "no_idols" }
-  // Idols exist, but none has an enabled gif or clip yet.
-  | { status: "no_media" }
+  // Idols exist, but none has an enabled gif or clip yet, or with
+  // forceRarity, none of that tier does.
+  | { status: "no_media"; forcedRarity?: Rarity }
   | { status: "duplicate" };
 
 function isUniqueViolation(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
 
-// Pulls a random idol, picks a gif for them, records the pull and sends it to
-// any open overlay. The caller announces it in chat and settles the
-// redemption; this knows nothing about Twitch beyond the viewer's identity.
+// Rolls a rarity, pulls an idol with a gif of that rarity, records the pull
+// and sends it to any open overlay. The caller announces it in chat and
+// settles the redemption; this knows nothing about Twitch beyond the viewer's
+// identity.
 export async function performBiasPull(request: BiasPullRequest): Promise<BiasPullResult> {
   // Checked before pulling, so a redelivered notification can't publish to the
   // overlay. The unique index below still settles a race between two
@@ -56,12 +63,16 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
 
   // Only idols with a gif or clip can be pulled, so every pull shows one. The
   // pool grows as files are added and synced.
-  const pull = await pullRandomIdol({ withMedia: true });
-  if (!pull) {
-    return (await prisma.actMembership.count()) > 0 ? { status: "no_media" } : { status: "no_idols" };
+  const outcome = await pullRandomIdolWithMedia(request.forceRarity);
+  if (outcome.status === "no_media") {
+    if ((await prisma.actMembership.count()) === 0) return { status: "no_idols" };
+    return request.forceRarity
+      ? { status: "no_media", forcedRarity: request.forceRarity }
+      : { status: "no_media" };
   }
+  const { pull, rarity } = outcome;
 
-  const media = await pickMedia(pull.idolId, pull.actId);
+  const media = await pickMedia(pull.idolId, pull.actId, rarity);
   const user = await recordUserSeen("TWITCH", request.twitchUser.id, request.twitchUser.displayName);
 
   try {
@@ -72,6 +83,7 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
         mediaId: media?.id ?? null,
         userId: user.id,
         source: request.source,
+        rarity,
         redemptionId: request.redemptionId ?? null,
       },
     });
@@ -83,6 +95,7 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
   const text = formatPull(pull);
   const pulledBias = await isBias(user.accountId, pull);
   const revealInMs = overlayBus.reserveReveal();
+  const tier = rarityInfo(rarity);
   overlayBus.publish({
     type: "pull",
     text,
@@ -90,8 +103,9 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
     mediaUrl: media ? mediaUrl(media.path) : null,
     mimeType: media?.mimeType ?? null,
     note: pulledBias ? BIAS_CONGRATS : null,
+    rarity: { key: tier.key, label: tier.label, stars: tier.stars, color: tier.color },
     ...PULL_TIMING,
   });
 
-  return { status: "pulled", pull, text, isBias: pulledBias, revealInMs };
+  return { status: "pulled", pull, rarity, text, isBias: pulledBias, revealInMs };
 }

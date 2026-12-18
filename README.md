@@ -550,8 +550,9 @@ them on the admin portal's **Submissions** page, which previews each file.
 The page also lists requests for idols that aren't in the database yet, with
 a link to add them on the Idols page. Once one is added, its requests suggest
 the match. **Accept** moves the file into `media/gifs/<act>/<idol>/` at the
-rarity you pick, and it's pullable at once. **Reject** deletes the file. Either
-way the viewer gets a DM, if their DMs are open. After updating, run
+rarity you pick, and it's pullable at once. **Reject** deletes the file; the
+reason is kept for the record. Viewers aren't messaged either way. After
+updating, run
 `npm run discord:register` once so Discord knows the new commands.
 
 For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`

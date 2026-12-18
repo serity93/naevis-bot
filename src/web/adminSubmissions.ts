@@ -3,16 +3,10 @@ import { stat } from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
 import type { Prisma, Rarity, SubmissionStatus } from "@prisma/client";
 import { prisma } from "../db/client.js";
-import { logger } from "../logger.js";
 import { mediaUrl } from "../core/idols/mediaService.js";
-import { isRarity, rarityInfo } from "../core/idols/rarity.js";
+import { isRarity } from "../core/idols/rarity.js";
 import { loadIdolIndex, resolveTarget, type IdolIndex } from "../core/submissions/resolveIdol.js";
-import {
-  acceptSubmission,
-  rejectSubmission,
-  stagedPath,
-  type ReviewedSubmission,
-} from "../core/submissions/submissionService.js";
+import { acceptSubmission, rejectSubmission, stagedPath } from "../core/submissions/submissionService.js";
 import { requireAdmin } from "./auth.js";
 import { html, type SafeHtml } from "./html.js";
 import { adminPage, rarityBadge, rarityOptions, redirectTo, titleCase, type Flash } from "./adminLayout.js";
@@ -20,10 +14,6 @@ import { adminPage, rarityBadge, rarityOptions, redirectTo, titleCase, type Flas
 const PAGE_SIZE = 30;
 
 const STATUSES = ["PENDING", "ACCEPTED", "REJECTED"] as const satisfies readonly SubmissionStatus[];
-
-// Sends a Discord DM, if the Discord bot is running. Failures are the
-// sender's to log; a closed DM inbox mustn't fail a review.
-export type NotifyDiscordUser = (discordUserId: string, content: string) => Promise<void>;
 
 interface View {
   status: SubmissionStatus;
@@ -179,7 +169,7 @@ function reviewForm(row: Row, view: View, index: IdolIndex): SafeHtml {
       <button type="submit" name="action" value="reject" class="danger">Reject</button>
     </div>
     <label
-      >Reason, if rejecting <input name="reason" maxlength="300" placeholder="Optional, sent to them"
+      >Reason, if rejecting <input name="reason" maxlength="300" placeholder="Optional, for the record"
     /></label>
   </form>`;
 }
@@ -231,10 +221,7 @@ function datalists(index: IdolIndex): SafeHtml {
 
 // --- Routes ----------------------------------------------------------------------
 
-export function registerAdminSubmissionRoutes(
-  app: FastifyInstance,
-  notify: () => NotifyDiscordUser | null,
-): void {
+export function registerAdminSubmissionRoutes(app: FastifyInstance): void {
   app.get<{ Querystring: SubmissionsQuery }>(
     "/admin/submissions",
     { preHandler: requireAdmin },
@@ -266,7 +253,6 @@ export function registerAdminSubmissionRoutes(
           <p class="hint">
             Images and clips viewers sent in with <code>/submit</code> or "Submit to Naevis" on Discord.
             Accepting one moves it into the idol's folder at the rarity you pick; rejecting deletes the file.
-            Either way the viewer gets a DM.
           </p>
           <nav class="tabs">
             ${STATUSES.map(
@@ -353,13 +339,6 @@ export function registerAdminSubmissionRoutes(
       }
       if (!result.ok) return reply.redirect(back({ err: result.problem }));
 
-      const sender = notify();
-      const message = notification(result.submission);
-      if (sender && result.submission.user.platform === "DISCORD") {
-        sender(result.submission.user.externalId, message).catch((err: unknown) => {
-          logger.warn({ err }, "Couldn't DM a submitter about their review");
-        });
-      }
       const done =
         result.submission.status === "ACCEPTED"
           ? `Accepted ${result.submission.label ?? result.submission.originalName}.`
@@ -367,13 +346,4 @@ export function registerAdminSubmissionRoutes(
       return reply.redirect(back({ msg: done }));
     },
   );
-}
-
-function notification(s: ReviewedSubmission): string {
-  const file = `\`${s.originalName.replace(/`/g, "'")}\``;
-  if (s.status === "ACCEPTED") {
-    const tier = s.rarity ? ` as ${"★".repeat(rarityInfo(s.rarity).stars)} ${titleCase(s.rarity)}` : "";
-    return `Your submission ${file}${s.label ? ` of **${s.label}**` : ""} was accepted into the bias pull${tier}. Thank you!`;
-  }
-  return `Your submission ${file} wasn't accepted for the bias pull.${s.rejectReason ? ` Reason: ${s.rejectReason}` : ""}`;
 }

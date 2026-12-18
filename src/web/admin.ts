@@ -22,15 +22,12 @@ import { requireAdmin } from "./auth.js";
 import { html, type SafeHtml } from "./html.js";
 import { registerAdminIdolRoutes } from "./adminIdols.js";
 import { registerAdminMediaRoutes } from "./adminMedia.js";
-import { registerAdminSubmissionRoutes, type NotifyDiscordUser } from "./adminSubmissions.js";
+import { registerAdminSubmissionRoutes } from "./adminSubmissions.js";
 import { adminPage, rarityBadge, rarityOptions, redirectTo, titleCase, type Flash } from "./adminLayout.js";
 import { overlayUrl } from "./overlay.js";
 
 export interface AdminDeps {
   twitch: TwitchBot | null;
-  // DMs a Discord user, when the Discord bot is running: how submitters hear
-  // their submission was reviewed.
-  notifyDiscord: NotifyDiscordUser | null;
   // The most recent media sync, including the one at startup, so the page can
   // show unmatched folders without rescanning on every load.
   lastSync: { at: Date; result: MediaSyncResult } | null;
@@ -386,5 +383,5 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
   registerAdminIdolRoutes(app);
   registerAdminMediaRoutes(app);
-  registerAdminSubmissionRoutes(app, () => deps.notifyDiscord);
+  registerAdminSubmissionRoutes(app);
 }

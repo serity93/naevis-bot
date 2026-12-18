@@ -1,4 +1,3 @@
-import type { Client } from "discord.js";
 import { logger } from "./logger.js";
 import { startDiscordBot } from "./discord/client.js";
 import { startTwitchBot, type TwitchBot } from "./twitch/client.js";
@@ -10,7 +9,6 @@ import { startWebServer, type WebServer } from "./web/server.js";
 
 let watchtimeTracker: WatchtimeTracker | null = null;
 let twitchBot: TwitchBot | null = null;
-let discordClient: Client | null = null;
 let webServer: WebServer | null = null;
 
 async function main() {
@@ -21,8 +19,6 @@ async function main() {
   const [discordResult, twitchResult] = results;
   if (discordResult.status === "rejected") {
     logger.error({ err: discordResult.reason }, "Discord bot failed to start");
-  } else {
-    discordClient = discordResult.value;
   }
   if (twitchResult.status === "rejected") {
     logger.error({ err: twitchResult.reason }, "Twitch bot failed to start");
@@ -39,7 +35,7 @@ async function main() {
   // failure (a port already in use, say) stays its own: chat keeps working.
   if (config.WEB_ENABLED) {
     try {
-      webServer = await startWebServer(twitchBot, discordClient);
+      webServer = await startWebServer(twitchBot);
     } catch (err) {
       logger.error({ err }, "Web server failed to start");
     }

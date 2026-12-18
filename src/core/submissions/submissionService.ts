@@ -203,10 +203,7 @@ export interface ReviewedSubmission {
   id: string;
   originalName: string;
   status: MediaSubmission["status"];
-  rejectReason: string | null;
-  user: { platform: "DISCORD" | "TWITCH"; externalId: string; username: string };
   label: string | null; // "aespa Karina", for an accepted one
-  rarity: Rarity | null;
 }
 
 function displayName(act: { name: string; kind: string }, idol: { stageName: string }): string {
@@ -326,20 +323,14 @@ async function reviewed(id: string): Promise<ReviewedSubmission> {
       id: true,
       originalName: true,
       status: true,
-      rejectReason: true,
-      user: { select: { platform: true, externalId: true, username: true } },
       act: { select: { name: true, kind: true } },
       idol: { select: { stageName: true } },
-      media: { select: { rarity: true } },
     },
   });
   return {
     id: row.id,
     originalName: row.originalName,
     status: row.status,
-    rejectReason: row.rejectReason,
-    user: row.user,
     label: row.act && row.idol ? displayName(row.act, row.idol) : null,
-    rarity: row.media?.rarity ?? null,
   };
 }

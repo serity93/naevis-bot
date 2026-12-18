@@ -8,6 +8,7 @@ import { config } from "../config.js";
 import { logger } from "../logger.js";
 import { GIFS_FOLDER, mediaRoot, SOUNDS_FOLDER, syncMediaFolder } from "../core/idols/mediaService.js";
 import type { TwitchBot } from "../twitch/client.js";
+import { stagingRoot } from "../core/submissions/submissionService.js";
 import { registerAdminRoutes, type AdminDeps } from "./admin.js";
 import { registerAuthRoutes } from "./auth.js";
 import { registerOverlayRoutes } from "./overlay.js";
@@ -28,6 +29,7 @@ export async function startWebServer(twitch: TwitchBot | null): Promise<WebServe
   for (const folder of [GIFS_FOLDER, SOUNDS_FOLDER]) {
     mkdirSync(path.join(media, folder), { recursive: true });
   }
+  mkdirSync(stagingRoot(), { recursive: true });
 
   // Startup sync, so files copied in while the bot was down are picked up
   // without a trip to the portal. A failure here only costs the gifs.

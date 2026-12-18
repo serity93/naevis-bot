@@ -493,8 +493,8 @@ reveal, so a file of about 3.5 seconds fits best.
 **Gifs.** Put files in `media/gifs/<actSlug>/<idolSlug>/`, using the slugs
 from the idol import, e.g. `media/gifs/le-sserafim/chaewon-2000/stage-01.webm`.
 The bot creates `media/gifs/` and `media/sounds/` when it starts. GIF, WebP,
-WebM and MP4 work. WebM or MP4 are much smaller than GIF for the same clip, and
-look better. File names are up to you. Then press **Sync media folder** on
+PNG, JPEG, WebM and MP4 work, animated or still. WebM or MP4 are much smaller
+than GIF for the same clip, and look better. File names are up to you. Then press **Sync media folder** on
 the admin page, which also runs on every start. The page lists folders that
 don't match an idol in that act, so a typo doesn't go unnoticed. Only idols with
 at least one file can be pulled, so the pool grows as you add files. Deleting a file disables it at the next
@@ -516,6 +516,44 @@ is skipped and its share goes to the others, so until you rate anything every
 pull is Common. Each pull records the rarity it rolled, so re-rating a gif
 later doesn't change past pulls. The **Test** button can force a rarity, to
 check how each one looks on the overlay.
+
+**Viewer submissions.** Viewers can send in images and clips from Discord,
+two ways:
+
+- `/submit file:<attachment> group:<group> idol:<idol>`, with autocomplete for
+  the group and its members. Leave out `idol` for a soloist.
+- Right-click a message with attachments, then **Apps → Submit to Naevis**,
+  and type who it is in the form that opens. This sends every image or clip
+  attached to that message, up to 10.
+
+Names don't have to be exact: stage names, native names, slugs and aliases
+all match, ignoring case and punctuation. When a name fits several idols the
+viewer picks from a dropdown. A name the bot doesn't know goes in as a
+request rather than being refused. Every reply is private to the viewer and
+has a **Withdraw** button.
+
+Each file is checked when it arrives:
+
+- The type is read from the file's contents, not its name. Anything the
+  overlay can't show, such as an iPhone HEIC photo, is refused.
+- Location, device and other metadata are stripped from JPEG, PNG and WebP
+  images. A JPEG keeps its rotation, so phone photos stay the right way up.
+  Clips are stored as sent, metadata included.
+- Exact copies of anything sent in before are refused.
+- Files over `MEDIA_SUBMISSION_MAX_MB` (25 MB) are refused.
+- A viewer can have at most `MEDIA_SUBMISSION_PENDING_LIMIT` (10) files
+  waiting at once.
+
+Files wait in `MEDIA_STAGING_DIR` (`media-staging/`), which is deliberately
+outside `media/`: everything in `media/` is served without a login. Review
+them on the admin portal's **Submissions** page, which previews each file.
+The page also lists requests for idols that aren't in the database yet, with
+a link to add them on the Idols page. Once one is added, its requests suggest
+the match. **Accept** moves the file into `media/gifs/<act>/<idol>/` at the
+rarity you pick, and it's pullable at once. **Reject** deletes the file; the
+reason is kept for the record. Viewers aren't messaged either way. After
+updating, run
+`npm run discord:register` once so Discord knows the new commands.
 
 For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`
 works without Tailscale: add `http://localhost:8080/auth/callback` as a

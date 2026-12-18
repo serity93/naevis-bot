@@ -2,11 +2,12 @@ import { Client, GatewayIntentBits, Events, MessageFlags, Partials, type Interac
 import { config } from "../config.js";
 import { logger } from "../logger.js";
 import { recordMessageActivity } from "../core/activity/activityService.js";
-import { discordCommandMap } from "./registry.js";
+import { discordCommandMap, discordMessageCommandMap } from "./registry.js";
 import { maybeHandleAiChat } from "./aiChat.js";
 import { CUSTOM_ID_PREFIX, handleReactionRoleInteraction } from "./reactionRoles/panel.js";
 import { handleReactionChange } from "./reactionRoles/reactions.js";
 import { BIAS_CUSTOM_ID_PREFIX, handleBiasInteraction } from "./biases/panel.js";
+import { SUBMIT_CUSTOM_ID_PREFIX, handleSubmissionInteraction } from "./submissions/flow.js";
 import { handleMemberAdd, handleMemberUpdate, warmAutoRoleGuilds } from "./autoRole.js";
 
 export function createDiscordClient() {
@@ -118,6 +119,31 @@ export function createDiscordClient() {
       } catch (err) {
         logger.error({ err, customId: interaction.customId }, "Error handling bias editor interaction");
         await replyWithError(interaction, "Something went wrong handling that.");
+      }
+      return;
+    }
+
+    if (
+      (interaction.isMessageComponent() || interaction.isModalSubmit()) &&
+      interaction.customId.startsWith(SUBMIT_CUSTOM_ID_PREFIX)
+    ) {
+      try {
+        await handleSubmissionInteraction(interaction);
+      } catch (err) {
+        logger.error({ err, customId: interaction.customId }, "Error handling submission interaction");
+        await replyWithError(interaction, "Something went wrong handling that.");
+      }
+      return;
+    }
+
+    if (interaction.isMessageContextMenuCommand()) {
+      const command = discordMessageCommandMap.get(interaction.commandName);
+      if (!command) return;
+      try {
+        await command.execute(interaction);
+      } catch (err) {
+        logger.error({ err, command: interaction.commandName }, "Error executing Discord message command");
+        await replyWithError(interaction, "Something went wrong running that.");
       }
       return;
     }

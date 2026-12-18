@@ -25,6 +25,7 @@ services:
     volumes:
       - ./tokens:/app/tokens
       - ./media:/app/media
+      - ./media-staging:/app/media-staging
     depends_on:
       postgres:
         condition: service_healthy

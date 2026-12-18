@@ -21,7 +21,7 @@
     "idols:import": "tsx scripts/import-idols.ts",
     "idols:merge": "tsx scripts/merge-idols.ts",
     "lint": "eslint .",
-    "test": "node --import tsx --test src/core/biases/format.test.ts src/core/idols/rarity.test.ts src/core/idols/mergeData.test.ts",
+    "test": "node --import tsx --test src/core/biases/format.test.ts src/core/idols/rarity.test.ts src/core/idols/mergeData.test.ts src/core/submissions/mediaFile.test.ts src/core/submissions/resolveIdol.test.ts",
     "format": "prettier --write ."
   },
   "dependencies": {

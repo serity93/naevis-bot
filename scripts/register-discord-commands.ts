@@ -1,9 +1,12 @@
 import { REST, Routes } from "discord.js";
 import { config } from "../src/config.js";
-import { allDiscordCommands } from "../src/discord/registry.js";
+import { allDiscordCommands, allDiscordMessageCommands } from "../src/discord/registry.js";
 import { logger } from "../src/logger.js";
 
-const body = allDiscordCommands.map((c) => c.data.toJSON());
+const body = [
+  ...allDiscordCommands.map((c) => c.data.toJSON()),
+  ...allDiscordMessageCommands.map((c) => c.data.toJSON()),
+];
 const rest = new REST().setToken(config.DISCORD_TOKEN);
 
 async function main() {

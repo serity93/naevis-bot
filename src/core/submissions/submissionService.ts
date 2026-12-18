@@ -246,27 +246,53 @@ export async function acceptSubmission(
   const relative = `${GIFS_FOLDER}/${act.slug}/${idol.slug}/sub-${submission.id}${path.extname(submission.fileName)}`;
   const destination = path.join(mediaRoot(), ...relative.split("/"));
   await mkdir(path.dirname(destination), { recursive: true });
-  // A copy rather than a rename: the staging folder may be a different volume.
-  await copyFile(stagedPath(submission.fileName), destination, constants.COPYFILE_EXCL);
 
+  let copied = false;
   try {
-    await prisma.$transaction(async (tx) => {
-      // Guards against two reviewers, or a double click, accepting it twice.
-      const claimed = await tx.mediaSubmission.updateMany({
-        where: { id, status: "PENDING" },
-        data: { status: "ACCEPTED", reviewedAt: new Date(), actId: act.id, idolId: idol.id },
-      });
-      if (claimed.count === 0) throw new AlreadyReviewed();
-      const media = await tx.idolMedia.create({
-        data: { idolId: idol.id, actId: act.id, path: relative, mimeType: submission.mimeType, rarity },
-        select: { id: true },
-      });
-      await tx.mediaSubmission.update({ where: { id }, data: { mediaId: media.id } });
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        // Locks the row until this commits. A second accept or a reject of the
+        // same submission (a double click, or two reviewers at once) waits
+        // here, then finds it already reviewed.
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM "MediaSubmission" WHERE id = ${id} AND status = 'PENDING' FOR UPDATE`;
+        if (locked.length === 0) throw new AlreadyReviewed();
+        try {
+          // A copy rather than a rename: the staging folder may be a different volume.
+          await copyFile(stagedPath(submission.fileName), destination, constants.COPYFILE_EXCL);
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === "EEXIST") throw new FileInTheWay();
+          throw err;
+        }
+        copied = true;
+        const media = await tx.idolMedia.create({
+          data: { idolId: idol.id, actId: act.id, path: relative, mimeType: submission.mimeType, rarity },
+          select: { id: true },
+        });
+        await tx.mediaSubmission.update({
+          where: { id },
+          data: {
+            status: "ACCEPTED",
+            reviewedAt: new Date(),
+            actId: act.id,
+            idolId: idol.id,
+            mediaId: media.id,
+          },
+        });
+      },
+      // Room for copying a large clip while holding the lock.
+      { timeout: 60_000 },
+    );
   } catch (err) {
-    await unlink(destination).catch(() => undefined);
+    if (copied) await unlink(destination).catch(() => undefined);
     if (err instanceof AlreadyReviewed)
       return { ok: false, problem: "That submission was already reviewed." };
+    if (err instanceof FileInTheWay) {
+      return {
+        ok: false,
+        problem: `${relative} is already in the media folder. Move it out of the way and try again.`,
+      };
+    }
     throw err;
   }
   await unlink(stagedPath(submission.fileName)).catch((err: unknown) => {
@@ -276,6 +302,7 @@ export async function acceptSubmission(
 }
 
 class AlreadyReviewed extends Error {}
+class FileInTheWay extends Error {}
 
 export async function rejectSubmission(id: string, reason: string | null): Promise<ReviewResult> {
   const submission = await prisma.mediaSubmission.findUnique({

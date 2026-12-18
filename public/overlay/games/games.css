@@ -13,7 +13,6 @@
 }
 
 /* Outlined text that stays readable over any stream background. */
-.tot-title,
 .tot-name,
 .tot-label,
 .tot-over-title,
@@ -59,15 +58,36 @@
   align-items: center;
 }
 
+/* "This" light red, "or" neutral, "That" light blue, each word a gradient
+   of its own. Gradient text can't take the usual stroke and text shadow (the
+   shadow shows through the clear fill), so the outline is drawn round the
+   whole title with drop shadows instead. */
 .tot-title {
   font-size: 84px;
   font-weight: 900;
-  line-height: 1;
+  line-height: 1.1;
   letter-spacing: 0.02em;
-  background: linear-gradient(90deg, #ff8cc8, #ffd166 50%, #6ee7f9);
+  filter: drop-shadow(0 0 2px rgba(20, 10, 30, 0.95)) drop-shadow(0 0 2px rgba(20, 10, 30, 0.95))
+    drop-shadow(0 0 1px rgba(20, 10, 30, 0.95)) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+}
+
+.tot-title span {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.tot-title .this {
+  background-image: linear-gradient(180deg, #ffd0cc, #ff8a8a 55%, #f0606e);
+}
+
+.tot-title .or {
+  font-size: 0.8em;
+  background-image: linear-gradient(180deg, #ffffff, #d9d4df 55%, #a9a2b4);
+}
+
+.tot-title .that {
+  background-image: linear-gradient(180deg, #d2ecff, #8cc8ff 55%, #5a9ef0);
 }
 
 .tot-subtitle {

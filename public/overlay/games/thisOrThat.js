@@ -16,7 +16,9 @@ Games.register("thisOrThat", (root) => {
 
   const wrap = el("div", "tot");
   const header = el("div", "tot-header");
-  const title = el("div", "tot-title", "This or That");
+  // One span a word, so each can have its own colour.
+  const title = el("div", "tot-title");
+  title.append(el("span", "this", "This"), " ", el("span", "or", "or"), " ", el("span", "that", "That"));
   const subtitle = el("div", "tot-subtitle");
   header.append(title, subtitle);
 

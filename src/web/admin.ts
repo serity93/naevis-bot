@@ -22,6 +22,7 @@ import { requireAdmin } from "./auth.js";
 import { html, type SafeHtml } from "./html.js";
 import { registerAdminIdolRoutes } from "./adminIdols.js";
 import { registerAdminMediaRoutes } from "./adminMedia.js";
+import { registerAdminGameRoutes } from "./adminGames.js";
 import { registerAdminSubmissionRoutes } from "./adminSubmissions.js";
 import { adminPage, rarityBadge, rarityOptions, redirectTo, titleCase, type Flash } from "./adminLayout.js";
 import { overlayUrl } from "./overlay.js";
@@ -315,7 +316,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       return reply.redirect(
         back({
           msg: `Pulled ${result.text}, announcing it in ${channel}'s chat. ${
-            shown === 0 ? "No overlay is open to show it." : `Sent to ${shown} overlay(s).`
+            result.deferred
+              ? "A game is on, so it plays once the game ends."
+              : shown === 0
+                ? "No overlay is open to show it."
+                : `Sent to ${shown} overlay(s).`
           }`,
         }),
       );
@@ -383,5 +388,6 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
   registerAdminIdolRoutes(app);
   registerAdminMediaRoutes(app);
+  registerAdminGameRoutes(app);
   registerAdminSubmissionRoutes(app);
 }

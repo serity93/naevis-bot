@@ -58,6 +58,7 @@ model User {
   ledgerEntries    PointsLedgerEntry[]
   idolPulls        IdolPull[]
   mediaSubmissions MediaSubmission[]
+  gameVotes        GameVote[]
 
   @@unique([platform, externalId])
   // An account holds at most one identity per platform, which is what lets
@@ -230,6 +231,7 @@ model Act {
   pulls       IdolPull[]
   biases      Bias[]
   submissions MediaSubmission[]
+  gameRounds  GameRoundIdol[]
 
   @@index([kind])
   @@index([name])
@@ -281,6 +283,7 @@ model Idol {
   pulls         IdolPull[]
   biases        Bias[]
   submissions   MediaSubmission[]
+  gameRounds    GameRoundIdol[]
 
   @@index([stageName])
 }
@@ -396,6 +399,7 @@ model IdolMedia {
 
   pulls      IdolPull[]
   submission MediaSubmission? // set when it came in as a viewer submission
+  gameRounds GameRoundIdol[]
 
   @@index([idolId, actId])
   @@index([enabled, rarity])
@@ -521,4 +525,104 @@ model MediaSubmission {
   @@index([userId, status])
   @@index([batchId])
   @@index([sha256])
+}
+
+// ---------------------------------------------------------------------------
+// Chat games run from the admin portal: This or That and, later, the song and
+// lyric games. One row per game played, one per round, and the votes cast.
+// What's common to every game is in columns; what one game needs on top goes
+// in a table of its own (GameRoundIdol) or, for small extras, in data.
+//
+// A game's live state is held in memory while it runs. These rows are its
+// record, written as each round ends, so a restart loses at most the round in
+// progress and marks the game ABORTED.
+// ---------------------------------------------------------------------------
+
+enum GameKind {
+  THIS_OR_THAT_IDOL
+}
+
+enum GameStatus {
+  RUNNING
+  FINISHED
+  STOPPED // stopped from the admin portal
+  ABORTED // the bot shut down or restarted mid-game
+}
+
+enum RoundOutcome {
+  WIN // one side had more votes
+  TIEBREAK // a tie, settled by a random pick
+  TIE // a tie left standing (This or That's normal mode)
+}
+
+model Game {
+  id             String     @id @default(cuid())
+  kind           GameKind
+  // Where it was played: "stream" for the overlay and Twitch chat. Room for
+  // a Discord channel later.
+  venue          String
+  config         Json // the options it was started with, as its config schema parsed them
+  status         GameStatus @default(RUNNING)
+  // The admin who started it, by Twitch login. Admins aren't necessarily
+  // User rows, since they may never have chatted.
+  startedByLogin String
+  startedAt      DateTime   @default(now())
+  endedAt        DateTime?
+
+  rounds GameRound[]
+
+  @@index([status])
+  @@index([kind, startedAt])
+}
+
+model GameRound {
+  id        String       @id @default(cuid())
+  gameId    String
+  game      Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  number    Int // from 1
+  startedAt DateTime
+  endedAt   DateTime     @default(now())
+  outcome   RoundOutcome
+  data      Json? // anything game-specific that doesn't need querying
+
+  idols GameRoundIdol[]
+  votes GameVote[]
+
+  @@unique([gameId, number])
+}
+
+// An idol shown in a round: one of the two sides in This or That. Rows rather
+// than GameRound.data so win rates can be queried per idol later. Keyed on
+// idol and act, like IdolMedia and Bias.
+model GameRoundIdol {
+  id       String     @id @default(cuid())
+  roundId  String
+  round    GameRound  @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  slot     Int // 1 or 2: the number viewers typed to vote for it
+  idolId   String
+  idol     Idol       @relation(fields: [idolId], references: [id], onDelete: Cascade)
+  actId    String
+  act      Act        @relation(fields: [actId], references: [id], onDelete: Cascade)
+  mediaId  String?
+  media    IdolMedia? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  votes    Int        @default(0)
+  isWinner Boolean    @default(false)
+
+  @@unique([roundId, slot])
+  @@index([idolId, actId])
+}
+
+// One viewer's vote in one round. Only the first vote a viewer sends in a
+// round counts, which the unique index backs up.
+model GameVote {
+  id        String    @id @default(cuid())
+  roundId   String
+  round     GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choice    String // "1" or "2" in This or That; a guess in later games
+  createdAt DateTime
+
+  @@unique([roundId, userId])
+  @@index([userId])
 }

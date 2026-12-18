@@ -11,6 +11,8 @@ import { createBiasCommands } from "./commands/bias.js";
 import type { TwitchCommand } from "./commands/types.js";
 import { maybeHandleTwitchAiChat } from "./aiChat.js";
 import { RedemptionController } from "./redemptions.js";
+import { games } from "../core/games/gameManager.js";
+import { STREAM_VENUE } from "../core/games/types.js";
 
 export interface TwitchBot {
   chatClient: ChatClient;
@@ -42,6 +44,10 @@ export async function startTwitchBot(): Promise<TwitchBot> {
     });
 
   const chatClient = new ChatClient({ authProvider, channels: config.TWITCH_CHANNELS });
+  // Set once redemptions start, below. Until then, games treat the first
+  // joined channel as the stream's.
+  let redemptions: RedemptionController | null = null;
+  const streamChannel = () => (redemptions?.streamChannel() ?? config.TWITCH_CHANNELS[0]!).toLowerCase();
 
   chatClient.onConnect(() => {
     logger.info({ channels: config.TWITCH_CHANNELS }, "Twitch chat client connected");
@@ -51,6 +57,18 @@ export async function startTwitchBot(): Promise<TwitchBot> {
     recordMessageActivity("TWITCH", msg.userInfo.userId, msg.userInfo.displayName).catch((err) => {
       logger.error({ err }, "Failed to record Twitch message activity");
     });
+
+    // A vote in a game on stream is taken by the game and goes no further.
+    if (
+      channel.replace(/^#/, "").toLowerCase() === streamChannel() &&
+      games.handleChat(
+        STREAM_VENUE,
+        { platform: "twitch", externalId: msg.userInfo.userId, displayName: msg.userInfo.displayName },
+        text,
+      )
+    ) {
+      return;
+    }
 
     // Ahead of the prefix check on purpose: conversational messages don't
     // start with the command prefix, so anything placed after that early
@@ -100,10 +118,22 @@ export async function startTwitchBot(): Promise<TwitchBot> {
 
   // Same fail-soft treatment: a missing broadcaster token, or a channel that
   // isn't Affiliate yet, turns the bias pull reward off, not the bot.
-  const redemptions = new RedemptionController(apiClient, chatClient, broadcasterUserId, broadcasterScopes);
-  await redemptions.start().catch((err: unknown) => {
+  const controller = new RedemptionController(apiClient, chatClient, broadcasterUserId, broadcasterScopes);
+  await controller.start().catch((err: unknown) => {
     logger.error({ err }, "Failed to start channel point redemptions");
   });
+  redemptions = controller;
 
-  return { chatClient, watchtime, redemptions };
+  // Games on stream talk in the stream's chat.
+  games.attachAnnouncer(STREAM_VENUE, {
+    say: async (text) => {
+      try {
+        await chatClient.say(streamChannel(), text);
+      } catch (err) {
+        logger.error({ err }, "Failed to send a game message in Twitch chat");
+      }
+    },
+  });
+
+  return { chatClient, watchtime, redemptions: controller };
 }

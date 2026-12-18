@@ -159,12 +159,15 @@ Not built yet, on purpose:
   stream through an OBS overlay (see
   [Stream overlay and admin portal](#7-stream-overlay-and-admin-portal-optional)).
   Collecting, gif review and community submissions are still to come.
+  Chat games on stream, starting with This or That, are in
+  [Games](#8-games).
 
 ## Project layout
 
 ```
 src/
   core/            platform-agnostic logic: shared commands, user tracking, points, watchtime accrual, account linking, reaction-role and auto-role storage
+  core/games/      chat games: the game manager, vote counting, and each game (This or That so far)
   discord/reactionRoles/  reaction-role setup panel, publishing, and reaction handling
   discord/autoRole.ts     assigns the auto role once a new member is past screening and onboarding
   core/ai/         persona, prompt assembly, Ollama provider, rate limits, conversation buffer
@@ -558,6 +561,74 @@ updating, run
 For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`
 works without Tailscale: add `http://localhost:8080/auth/callback` as a
 redirect URI too.
+
+### 8. Games
+
+Chat games run on the stream overlay and are started from the admin portal's
+**Games** page. They need the overlay and portal from the previous section,
+and Twitch chat connected. Only one game runs at a time. The first is
+**This or That (idols)**; This or That with songs, Guess the lyric and Guess
+the idol are planned.
+
+**This or That.** Two random idols appear side by side, each with a random
+image or clip of theirs, and chat votes by typing `1` or `2`. Only a message
+that is exactly `1` or `2` counts, so "2 minutes left" doesn't. Each viewer's
+first vote in a round is the one that counts. Votes aren't passed on to
+commands or AI chat.
+
+- **Normal** mode puts up two new idols every round. A tie stays a tie.
+- **Elimination** keeps the winner on stage, crowned with their win streak,
+  and brings in a challenger for the loser. A tie, or a round nobody votes in,
+  is settled by a random pick shown as a roulette. The last idol standing is
+  the champion.
+
+The start form sets the mode, the number of rounds (1–50), how long each round
+takes votes (5–120 seconds, 10 by default), the pause on each result before the
+next round (3–30 seconds, 5 by default), and two options:
+
+- **Hide the vote split**: shows only how many have voted until the round ends,
+  so chat can't just pile onto the side that's ahead.
+- **Only these groups**: limits the idols to the ticked groups, e.g. one group
+  for a member-vs-member game.
+
+The form remembers the last settings.
+
+On stream, the round number and a countdown sit under the title, with a vote
+bar on each card; the last three seconds tick. The winner gets "Winner!",
+a glow, confetti and the fanfare. At the end, "Game over!" is followed by the
+champion and who they beat (elimination) or every round's winner
+(normal). In chat, the bot announces the start, each round's two idols, each
+result and the end.
+
+**Who can appear.** Only idols with at least one image or clip in
+`media/gifs/`, so every card has a picture; the page says how many that is.
+Nobody appears twice in a game until everyone in the pool has, and an idol in
+two acts never faces themselves. Images aren't fetched from the internet: there
+is no source that reliably finds the right person, and a wrong or unsuitable
+picture would go straight onto the stream.
+
+**While a game is on**, bias pulls wait instead of being drawn over it: the
+redeemer is told `... it'll be revealed after the game!`, and the pulls play
+in order once the game ends. A game starts only after any pull already on the
+overlay has finished.
+
+**Stopping and restarts.** **Stop game** on the Games page shows "Game stopped"
+for a few seconds and tells chat. If the bot restarts mid-game, the overlay
+clears and the game is recorded as aborted. Reloading the OBS source mid-game
+is fine: it redraws the current screen.
+
+**Records.** Every game, round, the two idols in it with their votes, and each
+viewer's vote are saved (`Game`, `GameRound`, `GameRoundIdol`, `GameVote`),
+ready for win rates or leaderboards later. The Games page lists the last 10
+games. Voting doesn't earn points yet.
+
+**Adding a game.** A game is a session class (see
+`src/core/games/thisOrThat/session.ts`) that the manager in
+`src/core/games/gameManager.ts` runs for a venue, the place it's shown and
+voted in. Today the only venue is the stream: the overlay plus Twitch chat. A
+Discord version would be a venue of its own that draws with embeds and buttons
+but reuses the same game logic and vote counting, which hold nothing
+platform-specific.
 
 ### Running everything with Docker Compose
 

@@ -1,0 +1,165 @@
+import { logger } from "../../logger.js";
+import { overlayBus } from "../overlay/bus.js";
+import { setSetting } from "../settings/settingsService.js";
+import { abortInterruptedGames, createGameRecord, finishGameRecord } from "./records.js";
+import { sleep } from "./timing.js";
+import type { ThisOrThatConfig } from "./thisOrThat/config.js";
+import { distinctIdols, loadContestants } from "./thisOrThat/pool.js";
+import { ThisOrThatSession, type GameScreen } from "./thisOrThat/session.js";
+import {
+  STREAM_VENUE,
+  type GameAnnouncer,
+  type GameSession,
+  type GameStatusView,
+  type Participant,
+  type StopReason,
+  type VenueId,
+} from "./types.js";
+
+interface Running {
+  // Null until the Game row exists and the session is built.
+  session: GameSession | null;
+  controller: AbortController;
+  startedByLogin: string;
+  done: Promise<void>;
+}
+
+export type StartResult = { ok: true; gameId: string } | { ok: false; error: string };
+
+// The stream venue draws on the OBS overlay, and keeps bias pulls off it while
+// a game is on.
+const overlayScreen: GameScreen = {
+  show: (state) => overlayBus.showGame(state),
+  votes: (update) => overlayBus.gameVotes(update),
+};
+
+// Runs games, one at a time per venue, and routes chat to them. Knows nothing
+// about any platform: the Twitch client hands it messages and an announcer.
+class GameManager {
+  private readonly running = new Map<VenueId, Running>();
+  private readonly announcers = new Map<VenueId, GameAnnouncer>();
+
+  attachAnnouncer(venue: VenueId, announcer: GameAnnouncer | null): void {
+    if (announcer) this.announcers.set(venue, announcer);
+    else this.announcers.delete(venue);
+  }
+
+  hasAnnouncer(venue: VenueId): boolean {
+    return this.announcers.has(venue);
+  }
+
+  isRunning(venue: VenueId): boolean {
+    return this.running.has(venue);
+  }
+
+  // Run once at startup.
+  async recoverInterrupted(): Promise<void> {
+    const count = await abortInterruptedGames();
+    if (count > 0) logger.warn({ count }, "Marked games cut off by a restart as aborted");
+  }
+
+  async startThisOrThat(config: ThisOrThatConfig, startedByLogin: string): Promise<StartResult> {
+    const venue = STREAM_VENUE;
+    if (this.running.has(venue)) return { ok: false, error: "A game is already running." };
+    const announcer = this.announcers.get(venue);
+    if (!announcer) return { ok: false, error: "Twitch chat isn't connected, so nobody could vote." };
+
+    // Claimed before the first await, so two quick presses can't both start.
+    const controller = new AbortController();
+    const entry: Running = { session: null, controller, startedByLogin, done: Promise.resolve() };
+    this.running.set(venue, entry);
+
+    try {
+      const pool = await loadContestants(config.actIds);
+      if (distinctIdols(pool) < 2) {
+        this.running.delete(venue);
+        return {
+          ok: false,
+          error:
+            config.actIds.length > 0
+              ? "Those groups have fewer than two idols with an image or clip."
+              : "Fewer than two idols have an image or clip yet.",
+        };
+      }
+      await setSetting("games.thisOrThat.lastConfig", config);
+      const gameId = await createGameRecord({
+        kind: "THIS_OR_THAT_IDOL",
+        venue,
+        config,
+        startedByLogin,
+      });
+      entry.session = new ThisOrThatSession({
+        gameId,
+        config,
+        pool,
+        announcer,
+        screen: overlayScreen,
+        signal: controller.signal,
+        startedByLogin,
+      });
+      entry.done = this.play(venue, entry);
+      return { ok: true, gameId };
+    } catch (err) {
+      this.running.delete(venue);
+      throw err;
+    }
+  }
+
+  // Plays a session to the end, keeping pulls off the overlay meanwhile, and
+  // records how it ended. Never rejects.
+  private async play(venue: VenueId, entry: Running): Promise<void> {
+    const session = entry.session!;
+    const release = overlayBus.holdPulls();
+    let status: "FINISHED" | "STOPPED" | "ABORTED" = "FINISHED";
+    try {
+      // Pulls already sent to the overlay finish first.
+      await sleep(overlayBus.idleInMs(), entry.controller.signal);
+      await session.run();
+    } catch (err) {
+      const why = entry.controller.signal.aborted ? (entry.controller.signal.reason as StopReason) : null;
+      if (why) {
+        status = why === "stop" ? "STOPPED" : "ABORTED";
+        await session
+          .onStopped(why)
+          .catch((e: unknown) => logger.error({ err: e }, "Error tidying a stopped game"));
+      } else {
+        status = "ABORTED";
+        logger.error({ err, gameId: session.gameId }, "A game failed");
+        await session.onStopped("shutdown").catch(() => {});
+      }
+    } finally {
+      release();
+      this.running.delete(venue);
+      await finishGameRecord(session.gameId, status).catch((err: unknown) => {
+        logger.error({ err, gameId: session.gameId }, "Failed to record how a game ended");
+      });
+    }
+  }
+
+  // Stops the venue's game and waits until it has tidied up.
+  async stop(venue: VenueId, why: StopReason = "stop"): Promise<boolean> {
+    const entry = this.running.get(venue);
+    if (!entry) return false;
+    entry.controller.abort(why);
+    await entry.done;
+    return true;
+  }
+
+  async stopAll(why: StopReason): Promise<void> {
+    await Promise.all([...this.running.keys()].map((venue) => this.stop(venue, why)));
+  }
+
+  // A chat message from the venue's chat. True when a game took it.
+  handleChat(venue: VenueId, participant: Participant, text: string): boolean {
+    const session = this.running.get(venue)?.session;
+    return session ? session.handleMessage(participant, text) : false;
+  }
+
+  status(venue: VenueId): GameStatusView | { starting: true; startedByLogin: string } | null {
+    const entry = this.running.get(venue);
+    if (!entry) return null;
+    return entry.session?.status() ?? { starting: true, startedByLogin: entry.startedByLogin };
+  }
+}
+
+export const games = new GameManager();

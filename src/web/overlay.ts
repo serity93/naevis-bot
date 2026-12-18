@@ -4,7 +4,7 @@ import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.js";
 import { mediaRoot, mediaUrl, SOUNDS_FOLDER } from "../core/idols/mediaService.js";
-import { overlayBus } from "../core/overlay/bus.js";
+import { overlayBus, type OverlayEvent } from "../core/overlay/bus.js";
 
 const HEARTBEAT_MS = 15_000;
 
@@ -82,9 +82,12 @@ export function registerOverlayRoutes(app: FastifyInstance): void {
       });
       res.write("retry: 3000\n\n");
 
-      const unsubscribe = overlayBus.subscribe((event) => {
+      const send = (event: OverlayEvent) => {
         res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
-      });
+      };
+      const unsubscribe = overlayBus.subscribe(send);
+      // A source opened, or reloaded, mid-game draws the game straight away.
+      for (const event of overlayBus.catchUp()) send(event);
       // A comment line every so often, so idle proxies and OBS don't decide
       // the connection is dead between pulls.
       const heartbeat = setInterval(() => res.write(": ping\n\n"), HEARTBEAT_MS);

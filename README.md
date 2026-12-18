@@ -375,13 +375,32 @@ npm run idols:import -- data/idols.seed.json
 **Adding one at a time.** The admin portal's **Idols** page adds an idol, an
 act, or an existing idol to an act, without editing the file. Each form goes
 through the same checks and import as the script, and refuses a slug that's
-already taken rather than overwriting it. Afterwards, **Download idols.json**
-on that page exports everything in this file format: replace your data file
-with it. Otherwise, re-importing the old file later removes any member the
-portal added to an act that's in the file, because an act's `members` list
-replaces the stored one. Re-importing the export itself changes nothing. The
-export has no `notes`, since those are never stored, so keep the `CHECK:`
-flags somewhere else if you still need them.
+already taken rather than overwriting it.
+
+**Keeping the file in step.** The portal writes to the database only, so the
+data file falls behind. That matters: re-importing an out-of-date file removes
+any member the portal added to an act that's in the file, because an act's
+`members` list replaces the stored one. So before editing and importing the
+file, merge the database back into it:
+
+```bash
+npm run idols:merge -- data/idols.json --dry-run   # show what would be added
+npm run idols:merge -- data/idols.json
+```
+
+The merge appends whatever is stored but missing from the file: companies,
+idols and acts, and members of acts the file already lists. It never changes
+what the file already has, notes and order included, so the diff shows only
+the additions. Where the file and the database disagree, the file is kept and
+the difference is listed. Either it's an edit in the file that hasn't been
+imported yet, or the database was changed some other way. As a check, an
+import's dry run should then show `0 removed` for memberships, unless you
+meant to remove someone.
+
+The Idols page can also **Download idols.json**, a fresh export of everything
+stored in this format. It's a new file, not a merge: it has no `notes`
+(they're never stored) and its own ordering, so use it for backups or a fresh
+start rather than to replace a file you maintain.
 
 ### 7. Stream overlay and admin portal (optional)
 

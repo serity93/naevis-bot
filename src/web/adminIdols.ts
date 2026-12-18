@@ -368,11 +368,14 @@ async function renderPage(
     <section>
       <h2>Export</h2>
       <p>
-        Everything above in the import file's format. After adding through the portal, replace your data file
-        with this, or a later <code>npm run idols:import</code> of the old file won't know about the
-        additions.
+        What's added here goes into the database only. To bring your data file up to date, keeping its notes,
+        run <code>npm run idols:merge -- &lt;file&gt;</code> before you next edit and import it.
       </p>
-      <p class="hint">The import file's <code>notes</code> aren't stored, so the export has none.</p>
+      <p class="hint">
+        The download is a fresh export of everything stored, in the import file's format. It has no
+        <code>notes</code>, since those aren't stored, so use it for a backup rather than to replace a file
+        you keep.
+      </p>
       <a class="button" href="/admin/idols/export" download>Download idols.json</a>
     </section>`;
 

@@ -380,3 +380,55 @@ code {
   font-family: ui-monospace, monospace;
   font-size: 13px;
 }
+
+/* --- Idols ----------------------------------------------------------------- */
+
+h3 {
+  margin: 16px 0 8px;
+  font-size: 14px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.form-actions {
+  margin-top: 12px;
+}
+
+table.acts {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+
+table.acts td {
+  padding: 8px 6px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+table.acts td:last-child {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.members .member:not(:last-child)::after {
+  content: ", ";
+}
+
+a.button {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-decoration: none;
+}
+
+table.acts + .pager {
+  margin: 12px 0 0;
+}

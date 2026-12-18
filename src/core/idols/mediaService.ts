@@ -4,13 +4,20 @@ import { prisma } from "../../db/client.js";
 import { config } from "../../config.js";
 import type { Rarity } from "./rarity.js";
 
-// Files the overlay can play. GIFs render as <img>, the rest as <video>.
-const MIME_BY_EXTENSION: Record<string, string> = {
+// Files the overlay can show. Images, animated or still, render as <img>,
+// clips as <video>.
+export const MIME_BY_EXTENSION: Record<string, string> = {
   ".gif": "image/gif",
   ".webp": "image/webp",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".webm": "video/webm",
   ".mp4": "video/mp4",
 };
+
+// For the hints that tell people which files to use.
+export const MEDIA_EXTENSIONS_TEXT = Object.keys(MIME_BY_EXTENSION).join(" ");
 
 // MEDIA_DIR holds the overlay's files in two folders:
 //   gifs/<actSlug>/<idolSlug>/<file>   gifs and clips, read by the media sync

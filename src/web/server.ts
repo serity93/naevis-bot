@@ -7,7 +7,10 @@ import fastifyStatic from "@fastify/static";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
 import { GIFS_FOLDER, mediaRoot, SOUNDS_FOLDER, syncMediaFolder } from "../core/idols/mediaService.js";
+import type { Client } from "discord.js";
 import type { TwitchBot } from "../twitch/client.js";
+import { sendDm } from "../discord/dm.js";
+import { stagingRoot } from "../core/submissions/submissionService.js";
 import { registerAdminRoutes, type AdminDeps } from "./admin.js";
 import { registerAuthRoutes } from "./auth.js";
 import { registerOverlayRoutes } from "./overlay.js";
@@ -18,8 +21,12 @@ export interface WebServer {
 
 // The overlay for OBS and the admin portal, in the bot's own process so the
 // portal can act on the running Twitch client directly.
-export async function startWebServer(twitch: TwitchBot | null): Promise<WebServer> {
-  const deps: AdminDeps = { twitch, lastSync: null };
+export async function startWebServer(twitch: TwitchBot | null, discord: Client | null): Promise<WebServer> {
+  const deps: AdminDeps = {
+    twitch,
+    notifyDiscord: discord ? (userId, content) => sendDm(discord, userId, content) : null,
+    lastSync: null,
+  };
 
   // @fastify/static refuses a root that doesn't exist, and a fresh checkout or
   // volume has no media folder yet. The two subfolders are made too, so it's
@@ -28,6 +35,7 @@ export async function startWebServer(twitch: TwitchBot | null): Promise<WebServe
   for (const folder of [GIFS_FOLDER, SOUNDS_FOLDER]) {
     mkdirSync(path.join(media, folder), { recursive: true });
   }
+  mkdirSync(stagingRoot(), { recursive: true });
 
   // Startup sync, so files copied in while the bot was down are picked up
   // without a trip to the portal. A failure here only costs the gifs.

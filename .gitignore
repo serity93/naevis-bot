@@ -10,5 +10,7 @@ dist/
 tokens/
 # Overlay gifs and clips: large, and not ours to redistribute.
 media/
+# Viewer submissions waiting for review.
+media-staging/
 *.log
 .DS_Store

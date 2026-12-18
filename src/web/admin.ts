@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "../config.js";
 import { prisma } from "../db/client.js";
 import { logger } from "../logger.js";
-import { syncMediaFolder, type MediaSyncResult } from "../core/idols/mediaService.js";
+import { MEDIA_EXTENSIONS_TEXT, syncMediaFolder, type MediaSyncResult } from "../core/idols/mediaService.js";
 import { getRarityWeights } from "../core/idols/pullService.js";
 import {
   DEFAULT_RARITY_WEIGHTS,
@@ -22,11 +22,15 @@ import { requireAdmin } from "./auth.js";
 import { html, type SafeHtml } from "./html.js";
 import { registerAdminIdolRoutes } from "./adminIdols.js";
 import { registerAdminMediaRoutes } from "./adminMedia.js";
+import { registerAdminSubmissionRoutes, type NotifyDiscordUser } from "./adminSubmissions.js";
 import { adminPage, rarityBadge, rarityOptions, redirectTo, titleCase, type Flash } from "./adminLayout.js";
 import { overlayUrl } from "./overlay.js";
 
 export interface AdminDeps {
   twitch: TwitchBot | null;
+  // DMs a Discord user, when the Discord bot is running: how submitters hear
+  // their submission was reviewed.
+  notifyDiscord: NotifyDiscordUser | null;
   // The most recent media sync, including the one at startup, so the page can
   // show unmatched folders without rescanning on every load.
   lastSync: { at: Date; result: MediaSyncResult } | null;
@@ -180,7 +184,7 @@ function syncSection(lastSync: AdminDeps["lastSync"]): SafeHtml {
     }
     ${
       r.skippedFiles.length > 0
-        ? html`<p class="bad">Skipped (wrong place or type, use .gif .webp .webm .mp4):</p>
+        ? html`<p class="bad">Skipped (wrong place or type, use ${MEDIA_EXTENSIONS_TEXT}):</p>
             <ul>
               ${r.skippedFiles.map((f) => html`<li><code>${f}</code></li>`)}
             </ul>`
@@ -193,10 +197,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
   app.get<{ Querystring: Flash }>("/admin", { preHandler: requireAdmin }, async (request, reply) => {
     const twitch = deps.twitch;
-    const [redemptions, coverage, weights] = await Promise.all([
+    const [redemptions, coverage, weights, waiting] = await Promise.all([
       twitch?.redemptions.status() ?? null,
       mediaCoverage(),
       getRarityWeights(),
+      prisma.mediaSubmission.count({ where: { status: "PENDING" } }),
     ]);
 
     const body = html`<section>
@@ -208,10 +213,10 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
           <li>
             Broadcaster:
             ${
-                redemptions?.broadcasterConnected
-                  ? html`<span class="ok">${redemptions.broadcasterLogin ?? "connected"}</span>`
-                  : html`<span class="bad">not connected</span>`
-              }
+              redemptions?.broadcasterConnected
+                ? html`<span class="ok">${redemptions.broadcasterLogin ?? "connected"}</span>`
+                : html`<span class="bad">not connected</span>`
+            }
           </li>
           <li>Bias pull reward: ${yesNo(Boolean(redemptions?.listening), "listening", "off")}</li>
           ${redemptions?.lastError ? html`<li class="bad">${redemptions.lastError}</li>` : ""}
@@ -257,13 +262,22 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
         </p>
         <p class="tiers">
           ${RARITIES.map(
-              (r) =>
-                html`<a href="/admin/media?rarity=${r.key}"
-                  >${rarityBadge(r.key)} ${coverage.perRarity.get(r.key) ?? 0}</a
-                >`,
-            )}
+            (r) =>
+              html`<a href="/admin/media?rarity=${r.key}"
+                >${rarityBadge(r.key)} ${coverage.perRarity.get(r.key) ?? 0}</a
+              >`,
+          )}
         </p>
         <p><a href="/admin/media">Set rarities on the Media page</a></p>
+        <p>
+          ${
+            waiting > 0
+              ? html`<a href="/admin/submissions"
+                  >${waiting} viewer submission${waiting === 1 ? "" : "s"} waiting for review</a
+                >`
+              : html`<span class="hint">No viewer submissions waiting.</span>`
+          }
+        </p>
         <p class="hint">Put files in <code>media/gifs/&lt;actSlug&gt;/&lt;idolSlug&gt;/</code>, then sync.</p>
         ${syncSection(deps.lastSync)}
         <form method="post" action="/admin/sync-media">
@@ -372,4 +386,5 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
 
   registerAdminIdolRoutes(app);
   registerAdminMediaRoutes(app);
+  registerAdminSubmissionRoutes(app, () => deps.notifyDiscord);
 }

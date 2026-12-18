@@ -136,6 +136,13 @@ const envObject = z.object({
         .filter(Boolean),
     ),
   MEDIA_DIR: z.string().default("media"),
+  // Where viewer submissions wait for review. Deliberately outside MEDIA_DIR,
+  // which is served without a login: nothing unreviewed may be reachable.
+  MEDIA_STAGING_DIR: z.string().default("media-staging"),
+  // Per file. Discord's own upload limit is usually lower.
+  MEDIA_SUBMISSION_MAX_MB: z.coerce.number().positive().default(25),
+  // How many of one viewer's submissions may wait for review at once.
+  MEDIA_SUBMISSION_PENDING_LIMIT: z.coerce.number().int().positive().default(10),
 
   DATABASE_URL: z.string().min(1),
 

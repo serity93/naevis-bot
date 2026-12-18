@@ -432,3 +432,48 @@ a.button {
 table.acts + .pager {
   margin: 12px 0 0;
 }
+
+/* --- Submissions ----------------------------------------------------------- */
+
+nav.tabs {
+  display: flex;
+  gap: 16px;
+  margin: 12px 0 4px;
+}
+
+nav.tabs a {
+  text-decoration: none;
+  color: var(--muted);
+}
+
+nav.tabs a.active {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+ul.requests {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.sub-grid {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.sub-card .thumb {
+  height: 220px;
+}
+
+form.review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+form.review input,
+form.review select {
+  width: 100%;
+  box-sizing: border-box;
+}

@@ -372,6 +372,17 @@ Review the flags, and any slugs you'd change, before the first import:
 npm run idols:import -- data/idols.seed.json
 ```
 
+**Adding one at a time.** The admin portal's **Idols** page adds an idol, an
+act, or an existing idol to an act, without editing the file. Each form goes
+through the same checks and import as the script, and refuses a slug that's
+already taken rather than overwriting it. Afterwards, **Download idols.json**
+on that page exports everything in this file format: replace your data file
+with it. Otherwise, re-importing the old file later removes any member the
+portal added to an act that's in the file, because an act's `members` list
+replaces the stored one. Re-importing the export itself changes nothing. The
+export has no `notes`, since those are never stored, so keep the `CHECK:`
+flags somewhere else if you still need them.
+
 ### 7. Stream overlay and admin portal (optional)
 
 The bias pull is a channel point reward. When a viewer redeems it, the bot

@@ -20,6 +20,7 @@ import type { TwitchBot } from "../twitch/client.js";
 import { twitchErrorMessage, type RedemptionStatus } from "../twitch/redemptions.js";
 import { requireAdmin } from "./auth.js";
 import { html, type SafeHtml } from "./html.js";
+import { registerAdminIdolRoutes } from "./adminIdols.js";
 import { registerAdminMediaRoutes } from "./adminMedia.js";
 import { adminPage, rarityBadge, rarityOptions, redirectTo, titleCase, type Flash } from "./adminLayout.js";
 import { overlayUrl } from "./overlay.js";
@@ -369,5 +370,6 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     return reply.redirect(back({ msg: "Reward deleted." }));
   });
 
+  registerAdminIdolRoutes(app);
   registerAdminMediaRoutes(app);
 }

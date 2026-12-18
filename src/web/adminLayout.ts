@@ -18,21 +18,23 @@ export function redirectTo(path: string, flash: Flash, extra: Record<string, str
 
 const NAV = [
   { key: "dashboard", label: "Dashboard", href: "/admin" },
+  { key: "idols", label: "Idols", href: "/admin/idols" },
   { key: "media", label: "Media", href: "/admin/media" },
 ] as const;
 
 export type NavKey = (typeof NAV)[number]["key"];
 
 // Every portal page: the header with its nav and sign-out, the flash
-// message, then the page's own sections.
+// message, then the page's own sections. A page drawn in answer to a form
+// post has no flash in its query, so it shows none.
 export function adminPage(
-  request: FastifyRequest<{ Querystring: Flash }>,
+  request: FastifyRequest,
   title: string,
   active: NavKey,
   content: SafeHtml,
   options: { wide?: boolean } = {},
 ): string {
-  const { msg, err } = request.query;
+  const { msg, err } = request.query as Flash;
   const body = html`<header>
       <div class="brand">
         <h1>naevis-bot</h1>

@@ -571,10 +571,17 @@ and Twitch chat connected. Only one game runs at a time. The first is
 the idol are planned.
 
 **This or That.** Two random idols appear side by side, each with a random
-image or clip of theirs, and chat votes by typing `1` or `2`. Only a message
-that is exactly `1` or `2` counts, so "2 minutes left" doesn't. Each viewer's
+image or clip of theirs, and chat votes by typing `1` or `2`. Each viewer's
 first vote in a round is the one that counts. Votes aren't passed on to
 commands or AI chat.
+
+Twitch won't let viewers who aren't mods or VIPs send the same message twice
+in a row, which would stop someone voting for side 1 two rounds running. So
+the digit repeated (`11`, `222`) and a trailing `!` or `.` (`1!`) count
+too, and the game's opening message in chat says so. Chatterino and 7TV add an
+invisible character to get round the rule themselves; it's ignored, so those
+votes count as typed. Nothing else is a vote: `12`, `1 1` and "2 minutes
+left" are ordinary chat.
 
 - **Normal** mode puts up two new idols every round. A tie stays a tie.
 - **Elimination** keeps the winner on stage, crowned with their win streak,

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advanceChampion, resolveRound, roundsWithoutRepeats, type Champion } from "./logic.js";
+import { advanceChampion, parseVote, resolveRound, roundsWithoutRepeats, type Champion } from "./logic.js";
 
 test("more votes wins in either mode", () => {
   assert.deepEqual(resolveRound([3, 1], "normal"), { outcome: "WIN", winner: 0 });
@@ -48,4 +48,31 @@ test("rounds without repeats", () => {
   assert.equal(roundsWithoutRepeats(1, "elimination"), 0);
   assert.equal(roundsWithoutRepeats(7, "normal"), 3);
   assert.equal(roundsWithoutRepeats(7, "elimination"), 6);
+});
+
+test("a vote is 1 or 2", () => {
+  assert.equal(parseVote("1"), "1");
+  assert.equal(parseVote("2"), "2");
+  assert.equal(parseVote("  2 "), "2");
+});
+
+test("variations that get round Twitch's duplicate message rule still count", () => {
+  assert.equal(parseVote("11"), "1");
+  assert.equal(parseVote("2222"), "2");
+  assert.equal(parseVote("1!"), "1");
+  assert.equal(parseVote("22!!"), "2");
+  assert.equal(parseVote("2."), "2");
+});
+
+test("invisible characters chat apps add are ignored", () => {
+  assert.equal(parseVote("1 \u{E0000}"), "1"); // Chatterino and 7TV
+  assert.equal(parseVote("2\u200B"), "2");
+  assert.equal(parseVote("\u034F1"), "1");
+  assert.equal(parseVote("2 \u2800"), "2");
+});
+
+test("ordinary chat isn't a vote", () => {
+  for (const text of ["12", "21", "3", "1 1", "2 minutes left", "one", "!1", "1?", "", "\u{E0000}"]) {
+    assert.equal(parseVote(text), null, JSON.stringify(text));
+  }
 });

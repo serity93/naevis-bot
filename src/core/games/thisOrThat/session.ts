@@ -13,6 +13,7 @@ import { percentages, VoteBox } from "../voteBox.js";
 import type { ThisOrThatConfig } from "./config.js";
 import {
   advanceChampion,
+  parseVote,
   resolveRound,
   VOTE_CHOICES,
   type Champion,
@@ -185,8 +186,8 @@ export class ThisOrThatSession implements GameSession {
   }
 
   handleMessage(participant: Participant, text: string): boolean {
-    const choice = text.trim();
-    if (choice !== "1" && choice !== "2") return false;
+    const choice = parseVote(text);
+    if (!choice) return false;
     this.box?.cast(participant, choice);
     return true;
   }

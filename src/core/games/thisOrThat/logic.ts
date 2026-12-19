@@ -6,6 +6,22 @@ export const SIDES: readonly Side[] = [0, 1];
 export const VOTE_CHOICES = ["1", "2"] as const;
 export type VoteChoice = (typeof VOTE_CHOICES)[number];
 
+// Characters chat apps add to get round Twitch's rule against sending the
+// same message twice in a row (Chatterino and 7TV append U+E0000, others use
+// zero-width or blank characters), plus other invisible ones. Stripped before
+// a message is read as a vote.
+const INVISIBLE = /[\u{E0000}-\u{E007F}\u034F\u180E\u200B-\u200F\u2060-\u2064\uFEFF\u2800]/gu;
+
+// The vote a chat message casts, or null when it isn't one. "1" and "2"
+// count, and so do the variations viewers type when Twitch blocks them from
+// repeating their last message: the digit repeated ("11", "222") and a
+// trailing "!" or "." ("1!"). Anything else, like "12" or "2 minutes left",
+// isn't a vote, so ordinary chat never counts as one.
+export function parseVote(text: string): VoteChoice | null {
+  const match = /^([12])\1*[!.]*$/.exec(text.replace(INVISIBLE, "").trim());
+  return match ? (match[1] as VoteChoice) : null;
+}
+
 export function otherSide(side: Side): Side {
   return side === 0 ? 1 : 0;
 }

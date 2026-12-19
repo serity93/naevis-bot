@@ -31,9 +31,11 @@ export type BiasPullResult =
       text: string;
       // The pulled idol, in this act, is one of the viewer's biases.
       isBias: boolean;
-      // How long until the overlay reveals this pull, after its drum roll and
+      // Resolves when the overlay reveals this pull, after its drum roll and
       // any pulls queued ahead of it. Announce it in chat no sooner.
-      revealInMs: number;
+      revealed: Promise<void>;
+      // A game is on the overlay, so the pull waits until it ends.
+      deferred: boolean;
     }
   | { status: "no_idols" }
   // Idols exist, but none has an enabled gif or clip yet, or with
@@ -94,9 +96,8 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
 
   const text = formatPull(pull);
   const pulledBias = await isBias(user.accountId, pull);
-  const revealInMs = overlayBus.reserveReveal();
   const tier = rarityInfo(rarity);
-  overlayBus.publish({
+  const { revealed, deferred } = overlayBus.queuePull({
     type: "pull",
     text,
     pulledBy: request.twitchUser.displayName,
@@ -107,5 +108,5 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
     ...PULL_TIMING,
   });
 
-  return { status: "pulled", pull, rarity, text, isBias: pulledBias, revealInMs };
+  return { status: "pulled", pull, rarity, text, isBias: pulledBias, revealed, deferred };
 }

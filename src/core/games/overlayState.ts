@@ -1,0 +1,66 @@
+// What the overlay is sent to draw a game. Display concerns only, so the
+// browser never sees database ids. Each game sends whole snapshots of its
+// screen rather than step-by-step changes, so an overlay that reloads mid-game
+// draws the right screen from the latest one.
+
+export interface ThisOrThatCard {
+  // Stays the same while the same idol stays on stage, so the overlay can
+  // tell a champion staying put from a new challenger coming in.
+  key: string;
+  act: string;
+  name: string;
+  mediaUrl: string | null;
+  mimeType: string | null;
+  // Elimination: the champion wears a crown and shows their streak.
+  crowned: boolean;
+  streak: number;
+}
+
+export type ThisOrThatPhase = "intro" | "voting" | "tiebreak" | "result" | "gameover" | "stopped";
+
+export interface ThisOrThatOverlayState {
+  kind: "thisOrThat";
+  gameId: string;
+  // Goes up with every snapshot of this game.
+  seq: number;
+  phase: ThisOrThatPhase;
+  title: string;
+  subtitle: string | null;
+  round: number;
+  totalRounds: number;
+  // When this phase ends and how long it lasts in all, and the server's clock
+  // when the snapshot was made, so the overlay can correct for its own clock
+  // being off.
+  endsAt: number;
+  phaseMs: number;
+  serverNow: number;
+  hidePercentages: boolean;
+  // Null on the intro and game over screens.
+  cards: [ThisOrThatCard, ThisOrThatCard] | null;
+  // Null while hidden. Revealed once voting closes.
+  votes: [number, number] | null;
+  percents: [number, number] | null;
+  totalVotes: number;
+  // The winning side (0 or 1), from tiebreak on. During tiebreak the overlay
+  // spins between the two and lands on it.
+  winner: 0 | 1 | null;
+  outcome: "WIN" | "TIEBREAK" | "TIE" | null;
+  // Game over in elimination: the last idol standing.
+  champion: { card: ThisOrThatCard; streak: number; defeated: string[] } | null;
+  // Game over in normal mode: each round's winner, or null for a tie.
+  recap: { round: number; winner: ThisOrThatCard | null }[] | null;
+  // Files the next round will show, to load ahead of time.
+  preload: string[];
+}
+
+export type GameOverlayState = ThisOrThatOverlayState;
+
+// The running tally, sent several times a second while voting is open. Small
+// so it can be. votes and percents are null while they're hidden.
+export interface GameVotesUpdate {
+  gameId: string;
+  round: number;
+  votes: number[] | null;
+  percents: number[] | null;
+  totalVotes: number;
+}

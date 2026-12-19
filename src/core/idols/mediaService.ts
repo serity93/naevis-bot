@@ -129,10 +129,11 @@ export interface PickedMedia {
   mimeType: string;
 }
 
-// A random enabled gif or clip of this tier for this idol in this act, or null
-// when there's none and the overlay should show a text-only card.
-export async function pickMedia(idolId: string, actId: string, rarity: Rarity): Promise<PickedMedia | null> {
-  const where = { idolId, actId, rarity, enabled: true };
+// A random enabled gif or clip for this idol in this act, of this tier when
+// one is given, or null when there's none and the overlay should show a
+// text-only card.
+export async function pickMedia(idolId: string, actId: string, rarity?: Rarity): Promise<PickedMedia | null> {
+  const where = { idolId, actId, enabled: true, ...(rarity ? { rarity } : {}) };
   const count = await prisma.idolMedia.count({ where });
   if (count === 0) return null;
   return prisma.idolMedia.findFirst({

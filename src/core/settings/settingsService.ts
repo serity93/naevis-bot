@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db/client.js";
+import type { ThisOrThatConfig } from "../games/thisOrThat/config.js";
 import type { RarityWeights } from "../idols/rarity.js";
 
 // Every runtime setting and the shape of its value. A key is added here
@@ -13,6 +14,9 @@ export interface SettingValues {
   // Relative odds of each rarity on a bias pull. Unset means
   // DEFAULT_RARITY_WEIGHTS.
   "pull.rarityWeights": RarityWeights;
+  // The options the last This or That game was started with, so the Games
+  // page offers them again. Unset means DEFAULT_THIS_OR_THAT_CONFIG.
+  "games.thisOrThat.lastConfig": ThisOrThatConfig;
 }
 
 export type SettingKey = keyof SettingValues;

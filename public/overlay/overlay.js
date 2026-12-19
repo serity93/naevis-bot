@@ -1,5 +1,6 @@
-// OBS browser source for bias pulls. Listens to the bot's event stream and
-// plays each pull in two stages, one pull at a time:
+// OBS browser source for bias pulls and games. Listens to the bot's event
+// stream: games are drawn by games/games.js, and pulls are played here in two
+// stages, one pull at a time:
 //
 //   1. "<user> is pulling a bias..." shakes harder and harder over a drum roll,
 //      its border and glow cycling through every rarity's colour faster and
@@ -234,5 +235,19 @@
   events.addEventListener("pull", (message) => {
     queue.push(JSON.parse(message.data));
     void drain();
+  });
+  events.addEventListener("game", (message) => {
+    try {
+      Games.render(JSON.parse(message.data).state);
+    } catch (err) {
+      console.error("Failed to draw a game", err);
+    }
+  });
+  events.addEventListener("game-votes", (message) => {
+    try {
+      Games.votes(JSON.parse(message.data));
+    } catch (err) {
+      console.error("Failed to show votes", err);
+    }
   });
 })();

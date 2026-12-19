@@ -1,0 +1,659 @@
+/* The game layer, under the pull cards and confetti. Laid out for a
+   1920×1080 source; the cards match the pull card's dark glass and pink. */
+
+#game {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Outlined text that stays readable over any stream background. */
+.tot-name,
+.tot-label,
+.tot-over-title,
+.tot-intro-ready,
+.tot-stopped,
+.tot-champion-label {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 7px rgba(20, 10, 30, 0.92);
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+}
+
+/* --- This or That: the frame ------------------------------------------- */
+
+.tot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 28px;
+  animation: tot-fade-in 400ms ease-out both;
+}
+
+.tot.closing {
+  animation: tot-fade-out 450ms ease-in forwards;
+}
+
+@keyframes tot-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tot-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.tot-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* "This" light red, "or" neutral, "That" light blue, each word a gradient
+   of its own. Gradient text can't take the usual stroke and text shadow (the
+   shadow shows through the clear fill), so the outline is drawn round the
+   whole title with drop shadows instead. */
+.tot-title {
+  font-size: 84px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  filter: drop-shadow(0 0 2px rgba(20, 10, 30, 0.95)) drop-shadow(0 0 2px rgba(20, 10, 30, 0.95))
+    drop-shadow(0 0 1px rgba(20, 10, 30, 0.95)) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+}
+
+.tot-title span {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.tot-title .this {
+  background-image: linear-gradient(180deg, #ffd0cc, #ff8a8a 55%, #f0606e);
+}
+
+.tot-title .or {
+  font-size: 0.8em;
+  background-image: linear-gradient(180deg, #ffffff, #d9d4df 55%, #a9a2b4);
+}
+
+.tot-title .that {
+  background-image: linear-gradient(180deg, #d2ecff, #8cc8ff 55%, #5a9ef0);
+}
+
+.tot-subtitle {
+  margin-top: 10px;
+  padding: 4px 22px;
+  border-radius: 999px;
+  background: #ff3d6e;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  box-shadow: 0 0 24px rgba(255, 61, 110, 0.7);
+  animation: tot-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes tot-pulse {
+  50% {
+    box-shadow: 0 0 40px rgba(255, 61, 110, 1);
+  }
+}
+
+/* --- The banner: round, instructions, countdown ------------------------- */
+
+.tot-banner {
+  margin-top: 18px;
+  width: 1180px;
+  padding: 12px 28px 14px;
+  border-radius: 20px;
+  background: rgba(20, 16, 32, 0.86);
+  border: 3px solid rgba(255, 140, 200, 0.85);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+.tot-banner-text {
+  font-size: 36px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tot-banner-sub {
+  min-height: 26px;
+  font-size: 22px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.tot-timer {
+  position: relative;
+  height: 26px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.tot-timer-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff8cc8, #ffd166);
+}
+
+.tot-timer.urgent .tot-timer-fill {
+  background: #ff3d6e;
+  animation: tot-blink 0.5s steps(2) infinite;
+}
+
+@keyframes tot-blink {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.tot-timer-text {
+  position: relative;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 26px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+/* --- The arena: two cards and VS ---------------------------------------- */
+
+.tot-arena {
+  margin-top: 26px;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+
+.tot-side {
+  position: relative;
+  width: 540px;
+  height: 650px;
+}
+
+.tot-vs {
+  font-size: 72px;
+  font-weight: 900;
+  font-style: italic;
+  color: #ffd166;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 8px rgba(20, 10, 30, 0.92);
+  text-shadow: 0 0 24px rgba(255, 209, 102, 0.6);
+}
+
+.tot-card {
+  --accent: #ff8cc8;
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 20px 20px;
+  border-radius: 24px;
+  background: rgba(20, 16, 32, 0.88);
+  border: 4px solid var(--accent);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 400ms cubic-bezier(0.2, 1.4, 0.4, 1),
+    opacity 400ms ease,
+    filter 400ms ease,
+    box-shadow 300ms ease;
+}
+
+.tot-card.side-1 {
+  --accent: #6ee7f9;
+}
+
+.tot-card.entering.side-0 {
+  animation: tot-enter-left 650ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.tot-card.entering.side-1 {
+  animation: tot-enter-right 650ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+@keyframes tot-enter-left {
+  from {
+    opacity: 0;
+    transform: translateX(-420px) rotate(-8deg);
+  }
+}
+
+@keyframes tot-enter-right {
+  from {
+    opacity: 0;
+    transform: translateX(420px) rotate(8deg);
+  }
+}
+
+.tot-card.leaving {
+  animation: tot-leave 550ms ease-in forwards;
+}
+
+@keyframes tot-leave {
+  to {
+    opacity: 0;
+    transform: translateY(160px) scale(0.8) rotate(4deg);
+  }
+}
+
+/* The number to type, in the card's corner. */
+.tot-number {
+  position: absolute;
+  top: -26px;
+  left: -26px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: #1a1024;
+  font-size: 46px;
+  font-weight: 900;
+  border: 4px solid rgba(20, 10, 30, 0.92);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.tot-media {
+  width: 496px;
+  height: 340px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tot-media .media {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tot-act {
+  max-width: 100%;
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.tot-name {
+  max-width: 100%;
+  margin-top: -6px;
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+/* The vote bar, with the share written over it. */
+.tot-bar {
+  position: relative;
+  width: 100%;
+  height: 40px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.tot-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 350ms ease-out;
+}
+
+.tot-percent {
+  position: relative;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 40px;
+  text-align: center;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px rgba(20, 10, 30, 0.85);
+}
+
+.tot-card.votes-hidden .tot-bar {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.1) 0 14px,
+    rgba(255, 255, 255, 0.18) 14px 28px
+  );
+}
+
+.tot-count {
+  min-height: 24px;
+  font-size: 22px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* "Winner!" or "Tie!" above the card. */
+.tot-label {
+  position: absolute;
+  top: -58px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 64px;
+  font-weight: 900;
+  color: #ffd166;
+  pointer-events: none;
+}
+
+.tot-label:empty {
+  display: none;
+}
+
+/* --- Elimination: the champion's crown -------------------------------- */
+
+.tot-crown,
+.tot-streak {
+  display: none;
+}
+
+.tot-card.crowned .tot-crown {
+  display: block;
+  position: absolute;
+  top: -58px;
+  right: -14px;
+  font-size: 68px;
+  transform: rotate(18deg);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+  animation: tot-crown-in 600ms cubic-bezier(0.2, 1.8, 0.4, 1) both;
+}
+
+@keyframes tot-crown-in {
+  from {
+    transform: translateY(-80px) rotate(18deg) scale(0.4);
+    opacity: 0;
+  }
+}
+
+.tot-card.crowned .tot-streak {
+  display: block;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  padding: 2px 14px;
+  border-radius: 999px;
+  background: rgba(20, 10, 30, 0.85);
+  border: 2px solid #ffb347;
+  font-size: 24px;
+  font-weight: 900;
+  color: #ffb347;
+}
+
+.tot-card.crowned {
+  border-color: #ffd166;
+}
+
+/* --- Results ------------------------------------------------------------ */
+
+.tot-card.highlight {
+  transform: scale(1.04);
+  box-shadow:
+    0 12px 48px rgba(0, 0, 0, 0.45),
+    0 0 48px 10px #ffd166;
+  border-color: #ffd166;
+}
+
+.tot-card.won {
+  transform: scale(1.06);
+  border-color: #ffd166;
+  box-shadow:
+    0 12px 48px rgba(0, 0, 0, 0.45),
+    0 0 60px 14px rgba(255, 209, 102, 0.85);
+  animation: tot-won 650ms cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+
+@keyframes tot-won {
+  40% {
+    transform: scale(1.12);
+  }
+}
+
+.tot-card.won .tot-label {
+  animation: tot-label-in 600ms cubic-bezier(0.2, 1.8, 0.4, 1) both;
+}
+
+.tot-card.tied .tot-label {
+  color: #fff;
+  animation: tot-label-in 600ms cubic-bezier(0.2, 1.8, 0.4, 1) both;
+}
+
+@keyframes tot-label-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.5);
+  }
+}
+
+.tot-card.lost {
+  transform: scale(0.94);
+  filter: grayscale(0.85) brightness(0.6);
+}
+
+/* --- Whole-screen moments: intro, game over, stopped ------------------ */
+
+.tot-center {
+  position: absolute;
+  inset: 200px 0 24px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.tot-center.shown {
+  display: flex;
+}
+
+.tot-intro,
+.tot-over,
+.tot-stopped {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  animation: tot-pop 600ms cubic-bezier(0.18, 1.5, 0.4, 1) both;
+}
+
+@keyframes tot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.tot-intro-mode {
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 0.3em;
+  color: #ff3d6e;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 7px rgba(20, 10, 30, 0.92);
+}
+
+.tot-intro-ready,
+.tot-stopped {
+  font-size: 120px;
+  font-weight: 900;
+}
+
+.tot-intro-how {
+  padding: 10px 30px;
+  border-radius: 999px;
+  background: rgba(20, 16, 32, 0.86);
+  border: 3px solid rgba(255, 140, 200, 0.85);
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.tot-over-title {
+  font-size: 150px;
+  font-weight: 900;
+  color: #ffd166;
+  transition: font-size 500ms ease;
+}
+
+.tot-over-title.small {
+  font-size: 80px;
+}
+
+/* Elimination: the last idol standing. */
+.tot-champion {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: tot-pop 700ms cubic-bezier(0.18, 1.5, 0.4, 1) both;
+}
+
+.tot-champion > .tot-crown {
+  display: block;
+  font-size: 90px;
+  line-height: 1;
+  margin-bottom: -18px;
+  z-index: 1;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+}
+
+.tot-champion-label {
+  font-size: 52px;
+  font-weight: 900;
+  color: #ffd166;
+  letter-spacing: 0.1em;
+}
+
+.tot-champion-card {
+  --accent: #ffd166;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 460px;
+  padding: 16px 18px 18px;
+  border-radius: 24px;
+  background: rgba(20, 16, 32, 0.9);
+  border: 4px solid #ffd166;
+  box-shadow:
+    0 12px 48px rgba(0, 0, 0, 0.45),
+    0 0 70px 16px rgba(255, 209, 102, 0.7);
+}
+
+.tot-champion-card .tot-media {
+  width: 424px;
+  height: 320px;
+}
+
+.tot-champion-streak {
+  margin-top: 8px;
+  font-size: 38px;
+  font-weight: 900;
+  color: #ffb347;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px rgba(20, 10, 30, 0.92);
+}
+
+.tot-defeated {
+  max-width: 1200px;
+  padding: 8px 24px;
+  border-radius: 16px;
+  background: rgba(20, 16, 32, 0.86);
+  font-size: 24px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  text-align: center;
+}
+
+/* Normal mode: every round's winner. --size is set by how many there are. */
+.tot-recap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  max-width: 1760px;
+}
+
+.tot-recap-item {
+  --accent: #ff8cc8;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--size);
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(20, 16, 32, 0.88);
+  border: 3px solid #ff8cc8;
+  animation: tot-pop 450ms cubic-bezier(0.18, 1.5, 0.4, 1) both;
+}
+
+.tot-recap-item .tot-media {
+  width: 100%;
+  height: var(--size);
+  border-radius: 10px;
+}
+
+.tot-recap-item .tot-act {
+  font-size: calc(var(--size) * 0.11);
+}
+
+.tot-recap-item .tot-name {
+  margin-top: -2px;
+  font-size: calc(var(--size) * 0.17);
+  -webkit-text-stroke-width: 4px;
+}
+
+.tot-recap-round {
+  position: absolute;
+  top: -12px;
+  left: -10px;
+  z-index: 1;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #ffd166;
+  color: #1a1024;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.tot-recap-item.tie {
+  justify-content: center;
+  min-height: calc(var(--size) * 1.3);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.tot-recap-tie {
+  font-size: calc(var(--size) * 0.22);
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.85);
+}

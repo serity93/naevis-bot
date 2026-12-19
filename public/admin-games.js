@@ -1,0 +1,67 @@
+// The Games page's live panel: asks the bot once a second how the running
+// game is going. When a game starts or ends the page reloads, so the start
+// form and the Stop button swap places.
+
+(() => {
+  const panel = document.getElementById("live");
+  const running = panel !== null;
+  const $ = (id) => document.getElementById(id);
+  // Once a form is on its way, its own response decides where the page goes.
+  let submitting = false;
+  document.addEventListener("submit", () => (submitting = true));
+
+  const PHASES = {
+    waiting: "Waiting for a bias pull on the overlay to finish",
+    intro: "Intro",
+    voting: "Voting",
+    tiebreak: "Tiebreak",
+    result: "Showing the result",
+    gameover: "Game over screen",
+    stopped: "Stopping",
+  };
+
+  function show(data) {
+    if (submitting) return;
+    const game = data.game;
+    if (Boolean(game) !== running) {
+      // Drops any flash message too, which by now is out of date.
+      location.href = "/admin/games";
+      return;
+    }
+    if (!game) return;
+    $("live-overlays").textContent = String(data.overlays);
+    $("live-by").textContent = game.startedByLogin;
+    if (game.starting) return;
+
+    $("live-title").textContent = game.subtitle
+      ? `${game.title} · ${game.subtitle.toLowerCase()}`
+      : game.title;
+    $("live-phase").textContent = `${PHASES[game.phase] ?? game.phase}.`;
+    $("live-round").textContent = game.round > 0 ? `Round ${game.round} of ${game.totalRounds}.` : "";
+    const left = game.endsAt ? Math.max(0, Math.ceil((game.endsAt - data.now) / 1000)) : null;
+    $("live-time").textContent = left !== null ? `${left}s left` : "";
+
+    const sides = $("live-sides");
+    sides.replaceChildren(
+      ...(game.sides ?? []).map((side, i) => {
+        const li = document.createElement("li");
+        li.textContent = `${i + 1}: ${side.label}, ${side.votes} vote${side.votes === 1 ? "" : "s"}`;
+        return li;
+      }),
+    );
+    $("live-total").textContent = game.sides ? `${game.totalVotes} voted this round.` : "";
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch("/admin/games/status.json", { cache: "no-store" });
+      if (res.ok) show(await res.json());
+    } catch {
+      // The bot restarting, say. Try again next second.
+    }
+    setTimeout(poll, 1000);
+  }
+
+  // Polls with no game running too, to notice one started from another tab.
+  poll();
+})();

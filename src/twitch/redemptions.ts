@@ -185,14 +185,25 @@ export class RedemptionController {
     result: Extract<BiasPullResult, { status: "pulled" }>,
     betweenMessages?: () => Promise<void>,
   ): Promise<void> {
-    // Timed from the pull itself, so the first message and whatever runs
-    // between the two don't push the result later than the overlay's reveal.
-    const revealAt = Date.now() + result.revealInMs;
-    await this.say(channel, `${viewer} is pulling a bias...`);
+    // result.revealed is timed from the pull itself, so the first message and
+    // whatever runs between the two don't push the result later than the
+    // overlay's reveal.
+    await this.say(
+      channel,
+      result.deferred
+        ? `${viewer} is pulling a bias... it'll be revealed after the game!`
+        : `${viewer} is pulling a bias...`,
+    );
     await betweenMessages?.();
-    await new Promise((resolve) => setTimeout(resolve, Math.max(0, revealAt - Date.now())));
+    await result.revealed;
     const congrats = result.isBias ? ` ${BIAS_CONGRATS}` : "";
     await this.say(channel, `@${viewer} pulled ${formatRarity(result.rarity)} ${result.text}!${congrats}`);
+  }
+
+  // The channel the stream happens in: the broadcaster's, once their token is
+  // loaded, or else the first one the bot joins.
+  streamChannel(): string {
+    return this.broadcasterLogin ?? config.TWITCH_CHANNELS[0]!;
   }
 
   // The portal's Test button: a pull shown on the overlay and announced in the
@@ -205,7 +216,7 @@ export class RedemptionController {
     admin: { userId: string; login: string },
     forceRarity?: Rarity,
   ): Promise<{ result: BiasPullResult; channel: string }> {
-    const channel = this.broadcasterLogin ?? config.TWITCH_CHANNELS[0]!;
+    const channel = this.streamChannel();
     const viewer = await this.apiClient.users
       .getUserById(admin.userId)
       .then((u) => u?.displayName ?? admin.login)

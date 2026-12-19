@@ -164,6 +164,27 @@ window.Sounds = (() => {
     }
   }
 
+  // A round opening: a quick rising two-note chime.
+  function synthRoundStart(c) {
+    const t = c.currentTime + 0.01;
+    tone(c, 659.25, t, 0.25, 0.18, "sine"); // E5
+    tone(c, 987.77, t + 0.11, 0.45, 0.2, "sine"); // B5
+    tone(c, 1975.5, t + 0.11, 0.2, 0.04, "sine");
+  }
+
+  // The last seconds of a round: a short woodblock knock.
+  function synthTick(c) {
+    const t = c.currentTime + 0.01;
+    tone(c, 1200, t, 0.06, 0.25, "square");
+    tone(c, 800, t, 0.08, 0.15, "sine");
+  }
+
+  // Each hop of the tiebreak roulette: a light blip.
+  function synthBlip(c) {
+    const t = c.currentTime + 0.005;
+    tone(c, 1568, t, 0.07, 0.12, "triangle");
+  }
+
   function playFile(url, maxSeconds) {
     const el = new Audio(url);
     el.play().catch(() => {});
@@ -180,6 +201,18 @@ window.Sounds = (() => {
       if (files.celebrate) return playFile(files.celebrate);
       const c = audio();
       if (c) synthCelebrate(c);
+    },
+    roundStart() {
+      const c = audio();
+      if (c) synthRoundStart(c);
+    },
+    tick() {
+      const c = audio();
+      if (c) synthTick(c);
+    },
+    tiebreakTick() {
+      const c = audio();
+      if (c) synthBlip(c);
     },
     // stars: the pulled tier, 1 (common) to 5 (legendary).
     flash(stars) {

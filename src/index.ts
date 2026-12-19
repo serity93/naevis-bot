@@ -6,6 +6,7 @@ import { prisma } from "./db/client.js";
 import { initAiChat } from "./core/ai/chatService.js";
 import { config } from "./config.js";
 import { startWebServer, type WebServer } from "./web/server.js";
+import { games } from "./core/games/gameManager.js";
 
 let watchtimeTracker: WatchtimeTracker | null = null;
 let twitchBot: TwitchBot | null = null;
@@ -13,6 +14,11 @@ let webServer: WebServer | null = null;
 
 async function main() {
   logger.info("Starting naevis-bot...");
+
+  // Before anything can start a new game.
+  await games.recoverInterrupted().catch((err: unknown) => {
+    logger.error({ err }, "Failed to tidy up games cut off by a restart");
+  });
 
   const results = await Promise.allSettled([startDiscordBot(), startTwitchBot()]);
 
@@ -57,6 +63,13 @@ async function shutdown() {
   // credit, which isn't worth waiting on.
   watchtimeTracker?.stop();
   twitchBot?.redemptions.stop();
+  // Clears the overlay and records the game as aborted. Chat isn't told: the
+  // bot is going away mid-sentence anyway.
+  try {
+    await games.stopAll("shutdown");
+  } catch (err) {
+    logger.error({ err }, "Error stopping games");
+  }
   try {
     await webServer?.close();
   } catch (err) {

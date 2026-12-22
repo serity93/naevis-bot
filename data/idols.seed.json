@@ -92,7 +92,8 @@
     },
     {
       "name": "KLAP Entertainment",
-      "notes": "CHECK: co-manages Kep1er with WAKEONE from 2024-09-30"
+      "notes": "CHECK: co-manages Kep1er with WAKEONE from 2024-09-30",
+      "nativeName": "클렙엔터테인먼트"
     },
     {
       "name": "YMC Entertainment",
@@ -308,6 +309,44 @@
       "nativeName": "DSP미디어",
       "parent": "RBW",
       "notes": "CHECK: parent from 2022, when RBW acquired it"
+    },
+    {
+      "name": "THE MUZE Entertainment",
+      "nativeName": "더뮤즈엔터테인먼트"
+    },
+    {
+      "name": "ATTRAKT",
+      "nativeName": "어트랙트"
+    },
+    {
+      "name": "IOK ENM",
+      "nativeName": "아이오케이이엔엠",
+      "notes": "CHECK: formerly IOK Company, also reported as NS ENM; companies have no rename history"
+    },
+    {
+      "name": "MASSIVE E&C",
+      "nativeName": "매씨브이엔씨",
+      "parent": "IOK ENM",
+      "notes": "Also spelled 매시브이엔씨 in Korean press"
+    },
+    {
+      "name": "Bridʒ",
+      "nativeName": "브리지",
+      "notes": "Hyolyn's own label, also written Bridge; reestablished as ReH Entertainment in January 2025"
+    },
+    {
+      "name": "ReH Entertainment",
+      "nativeName": "알이에이치엔터테인먼트",
+      "notes": "Hyolyn's own label, formerly Bridʒ"
+    },
+    {
+      "name": "Big Planet Made Entertainment",
+      "nativeName": "빅플래닛메이드엔터",
+      "notes": "Also abbreviated BPM Entertainment"
+    },
+    {
+      "name": "Magic Strawberry Sound",
+      "nativeName": "매직스트로베리사운드"
     }
   ],
   "idols": [
@@ -5138,6 +5177,251 @@
       "nationalities": ["KR"],
       "aliases": ["Han Jieun"],
       "notes": "YOUNG POSSE's Jieun"
+    },
+    {
+      "slug": "minami-2006",
+      "stageName": "Minami",
+      "nativeStageName": "미나미",
+      "familyName": "Ito",
+      "givenName": "Minami",
+      "nativeFamilyName": "伊藤",
+      "nativeGivenName": "南",
+      "birthDate": "2006-11-29",
+      "birthCity": "Chiba",
+      "birthCountry": "JP",
+      "gender": "FEMALE",
+      "nationalities": ["JP"]
+    },
+    {
+      "slug": "woni-2004",
+      "stageName": "Woni",
+      "nativeStageName": "원이",
+      "familyName": "Jeong",
+      "givenName": "Woni",
+      "nativeFamilyName": "정",
+      "nativeGivenName": "원이",
+      "birthDate": "2004-05-25",
+      "birthCity": "Geoje",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"]
+    },
+    {
+      "slug": "liv-2006",
+      "stageName": "Liv",
+      "nativeStageName": "리브",
+      "familyName": "Jin",
+      "givenName": "Kyung-eun",
+      "nativeFamilyName": "진",
+      "nativeGivenName": "경은",
+      "birthDate": "2006-10-11",
+      "birthCity": "Suwon",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"]
+    },
+    {
+      "slug": "may-2008",
+      "stageName": "May",
+      "nativeStageName": "메이",
+      "familyName": "Lee",
+      "givenName": "Ye-vin",
+      "nativeFamilyName": "이",
+      "nativeGivenName": "예빈",
+      "birthDate": "2008-08-19",
+      "birthCity": "Goyang",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Lee Yebin"]
+    },
+    {
+      "slug": "zena-2008",
+      "stageName": "Zena",
+      "nativeStageName": "제나",
+      "familyName": "Kim",
+      "givenName": "Ga-young",
+      "nativeFamilyName": "김",
+      "nativeGivenName": "가영",
+      "birthDate": "2008-11-27",
+      "birthCity": "Gyeongju",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"]
+    },
+    {
+      "slug": "hyolyn-1990",
+      "stageName": "Hyolyn",
+      "nativeStageName": "효린",
+      "familyName": "Kim",
+      "givenName": "Hyo-jung",
+      "nativeFamilyName": "김",
+      "nativeGivenName": "효정",
+      "birthDate": "1990-12-11",
+      "birthCity": "Incheon",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Hyorin"]
+    },
+    {
+      "slug": "bora-1989",
+      "stageName": "Bora",
+      "nativeStageName": "보라",
+      "familyName": "Yoon",
+      "givenName": "Bo-ra",
+      "nativeFamilyName": "윤",
+      "nativeGivenName": "보라",
+      "birthDate": "1989-12-30",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Yoon Bora"]
+    },
+    {
+      "slug": "soyou-1992",
+      "stageName": "Soyou",
+      "nativeStageName": "소유",
+      "familyName": "Kang",
+      "givenName": "Ji-hyun",
+      "nativeFamilyName": "강",
+      "nativeGivenName": "지현",
+      "birthDate": "1992-02-12",
+      "birthCity": "Jeju",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"]
+    },
+    {
+      "slug": "dasom-1993",
+      "stageName": "Dasom",
+      "nativeStageName": "다솜",
+      "familyName": "Kim",
+      "givenName": "Da-som",
+      "nativeFamilyName": "김",
+      "nativeGivenName": "다솜",
+      "birthDate": "1993-05-06",
+      "birthCity": "Gwangju",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Kim Dasom"],
+      "notes": "Born in Gwangju, Gyeonggi Province, not Gwangju Metropolitan City"
+    },
+    {
+      "slug": "keena-2002",
+      "stageName": "Keena",
+      "nativeStageName": "키나",
+      "familyName": "Song",
+      "givenName": "Yu-ni",
+      "nativeFamilyName": "송",
+      "nativeGivenName": "유니",
+      "birthDate": "2002-07-09",
+      "birthCity": "Daejeon",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Song Jakyung"],
+      "notes": "Birth name Song Jakyung (송자경), since legally changed. CHECK: name change comes from one fan profile"
+    },
+    {
+      "slug": "saena-2004",
+      "stageName": "Saena",
+      "nativeStageName": "새나",
+      "familyName": "Jeong",
+      "givenName": "Se-hyun",
+      "nativeFamilyName": "정",
+      "nativeGivenName": "세현",
+      "birthDate": "2004-03-12",
+      "birthCity": "Busan",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"]
+    },
+    {
+      "slug": "sio-2004",
+      "stageName": "Sio",
+      "nativeStageName": "시오",
+      "familyName": "Jeong",
+      "givenName": "Ji-ho",
+      "nativeFamilyName": "정",
+      "nativeGivenName": "지호",
+      "birthDate": "2004-10-06",
+      "birthCity": "Yeosu",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"]
+    },
+    {
+      "slug": "aran-2004",
+      "stageName": "Aran",
+      "nativeStageName": "아란",
+      "familyName": "Jeong",
+      "givenName": "Eun-ah",
+      "nativeFamilyName": "정",
+      "nativeGivenName": "은아",
+      "birthDate": "2004-10-11",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"]
+    },
+    {
+      "slug": "chanelle-moon-2003",
+      "stageName": "Chanelle Moon",
+      "nativeStageName": "샤넬문",
+      "familyName": "Thomas",
+      "givenName": "Chanelle Moon",
+      "birthDate": "2003-06-14",
+      "birthCountry": "US",
+      "gender": "FEMALE",
+      "nationalities": ["US"],
+      "aliases": ["Chanelle", "Moon Chanelle"],
+      "notes": "CHECK: birthplace and nationality; described as Korean-American, from Hawthorne in the Los Angeles area. Korean name also written 문샤넬"
+    },
+    {
+      "slug": "yewon-2005",
+      "stageName": "Yewon",
+      "nativeStageName": "예원",
+      "familyName": "Son",
+      "givenName": "Ye-won",
+      "nativeFamilyName": "손",
+      "nativeGivenName": "예원",
+      "birthDate": "2005-03-18",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"]
+    },
+    {
+      "slug": "hana-2006",
+      "stageName": "Hana",
+      "nativeStageName": "하나",
+      "familyName": "Lim",
+      "givenName": "Ha-ram",
+      "nativeFamilyName": "임",
+      "nativeGivenName": "하람",
+      "birthDate": "2006-09-05",
+      "birthCity": "Seoul",
+      "birthCountry": "KR",
+      "gender": "FEMALE",
+      "nationalities": ["KR"],
+      "aliases": ["Lim Haram"]
+    },
+    {
+      "slug": "athena-2007",
+      "stageName": "Athena",
+      "nativeStageName": "아테나",
+      "familyName": "Yang",
+      "givenName": "Athena",
+      "birthDate": "2007-03-15",
+      "birthCity": "Stockholm",
+      "birthCountry": "SE",
+      "gender": "FEMALE",
+      "nationalities": ["SE", "KR"],
+      "aliases": ["Yang Tzu Hsien"],
+      "notes": "Taiwanese name 楊子嫻. CHECK: nationalities; described as Swedish-Korean, of Taiwanese and Korean descent"
     }
   ],
   "acts": [
@@ -9454,6 +9738,298 @@
         {
           "idol": "jieun-2009",
           "joinDate": "2023-10-18"
+        }
+      ]
+    },
+    {
+      "slug": "rescene",
+      "kind": "GROUP",
+      "name": "RESCENE",
+      "nativeName": "리센느",
+      "debutDate": "2024-03-26",
+      "companies": [
+        {
+          "company": "THE MUZE Entertainment",
+          "startDate": "2024-03-26"
+        }
+      ],
+      "members": [
+        {
+          "idol": "minami-2006",
+          "joinDate": "2024-03-26"
+        },
+        {
+          "idol": "woni-2004",
+          "joinDate": "2024-03-26"
+        },
+        {
+          "idol": "liv-2006",
+          "joinDate": "2024-03-26"
+        },
+        {
+          "idol": "may-2008",
+          "joinDate": "2024-03-26"
+        },
+        {
+          "idol": "zena-2008",
+          "joinDate": "2024-03-26"
+        }
+      ]
+    },
+    {
+      "slug": "sistar",
+      "kind": "GROUP",
+      "name": "SISTAR",
+      "nativeName": "씨스타",
+      "debutDate": "2010-06-03",
+      "disbandDate": "2017-06-04",
+      "notes": "Disbandment announced 2017-05-23 KST; disband date is their final music show performance",
+      "companies": [
+        {
+          "company": "Starship Entertainment",
+          "startDate": "2010-06-03",
+          "endDate": "2017-06-04"
+        }
+      ],
+      "members": [
+        {
+          "idol": "hyolyn-1990",
+          "joinDate": "2010-06-03",
+          "leaveDate": "2017-06-04"
+        },
+        {
+          "idol": "bora-1989",
+          "joinDate": "2010-06-03",
+          "leaveDate": "2017-06-04"
+        },
+        {
+          "idol": "soyou-1992",
+          "joinDate": "2010-06-03",
+          "leaveDate": "2017-06-04"
+        },
+        {
+          "idol": "dasom-1993",
+          "joinDate": "2010-06-03",
+          "leaveDate": "2017-06-04"
+        }
+      ]
+    },
+    {
+      "slug": "sistar19",
+      "kind": "GROUP",
+      "name": "SISTAR19",
+      "nativeName": "씨스타19",
+      "debutDate": "2011-05-05",
+      "parent": "sistar",
+      "notes": "Outlived SISTAR: returned 2024-01-16 with 'NO MORE (MA BOY)'",
+      "companies": [
+        {
+          "company": "Starship Entertainment",
+          "startDate": "2011-05-05",
+          "endDate": "2017-06-04",
+          "notes": "CHECK: end date uses SISTAR's disbandment"
+        },
+        {
+          "company": "KLAP Entertainment",
+          "startDate": "2024-01-16",
+          "notes": "CHECK: whether KLAP still manages the unit; no release found since 2024"
+        }
+      ],
+      "members": [
+        {
+          "idol": "hyolyn-1990",
+          "joinDate": "2011-05-05"
+        },
+        {
+          "idol": "bora-1989",
+          "joinDate": "2011-05-05"
+        }
+      ]
+    },
+    {
+      "slug": "fifty-fifty",
+      "kind": "GROUP",
+      "name": "FIFTY FIFTY",
+      "nativeName": "피프티피프티",
+      "debutDate": "2022-11-18",
+      "notes": "Original lineup: Keena, Saena, Sio, Aran. Relaunched in 2024 with Keena and four new members. SCHEMA: also signed with Arista Records (US) from 2024-08-21; only one current company per act",
+      "companies": [
+        {
+          "company": "ATTRAKT",
+          "startDate": "2022-11-18"
+        }
+      ],
+      "members": [
+        {
+          "idol": "keena-2002",
+          "joinDate": "2022-11-18",
+          "notes": "The only member in both lineups; dropped her part of the lawsuit and returned to ATTRAKT in October 2023"
+        },
+        {
+          "idol": "saena-2004",
+          "joinDate": "2022-11-18",
+          "leaveDate": "2023-10-19",
+          "notes": "Contract terminated effective 2023-10-19, announced 2023-10-23"
+        },
+        {
+          "idol": "sio-2004",
+          "joinDate": "2022-11-18",
+          "leaveDate": "2023-10-19",
+          "notes": "Contract terminated effective 2023-10-19, announced 2023-10-23"
+        },
+        {
+          "idol": "aran-2004",
+          "joinDate": "2022-11-18",
+          "leaveDate": "2023-10-19",
+          "notes": "Contract terminated effective 2023-10-19, announced 2023-10-23"
+        },
+        {
+          "idol": "chanelle-moon-2003",
+          "joinDate": "2024-09-20",
+          "notes": "Join date uses the new lineup's debut EP 'Love Tune'; revealed in August 2024"
+        },
+        {
+          "idol": "yewon-2005",
+          "joinDate": "2024-09-20",
+          "notes": "Join date uses the new lineup's debut EP 'Love Tune'; revealed in August 2024"
+        },
+        {
+          "idol": "hana-2006",
+          "joinDate": "2024-09-20",
+          "notes": "Join date uses the new lineup's debut EP 'Love Tune'; revealed in August 2024. On health hiatus from 2026-03-09, still a member; CHECK: whether she has returned"
+        },
+        {
+          "idol": "athena-2007",
+          "joinDate": "2024-09-20",
+          "notes": "Join date uses the new lineup's debut EP 'Love Tune'; revealed in August 2024"
+        }
+      ]
+    },
+    {
+      "slug": "ablume",
+      "kind": "GROUP",
+      "name": "ablume",
+      "nativeName": "어블룸",
+      "debutDate": "2025-05-09",
+      "notes": "Former FIFTY FIFTY members; signed August 2024, named October 2024, debuted with 'Echo'",
+      "companies": [
+        {
+          "company": "MASSIVE E&C",
+          "startDate": "2025-05-09"
+        }
+      ],
+      "members": [
+        {
+          "idol": "saena-2004",
+          "joinDate": "2025-05-09"
+        },
+        {
+          "idol": "sio-2004",
+          "joinDate": "2025-05-09"
+        },
+        {
+          "idol": "aran-2004",
+          "joinDate": "2025-05-09"
+        }
+      ]
+    },
+    {
+      "slug": "chaeryeong-solo",
+      "kind": "SOLO",
+      "name": "CHAERYEONG",
+      "nativeName": "채령",
+      "debutDate": "2026-11-09",
+      "notes": "Debuted with mini album 'Lovesick'",
+      "companies": [
+        {
+          "company": "JYP Entertainment",
+          "startDate": "2026-11-09"
+        }
+      ],
+      "members": [
+        {
+          "idol": "chaeryeong-2001",
+          "joinDate": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "slug": "hyolyn-solo",
+      "kind": "SOLO",
+      "name": "HYOLYN",
+      "nativeName": "효린",
+      "debutDate": "2013-11-26",
+      "notes": "Debuted with album 'LOVE & HATE'",
+      "companies": [
+        {
+          "company": "Starship Entertainment",
+          "startDate": "2013-11-26",
+          "endDate": "2017-09-09",
+          "notes": "CHECK: end date is when her departure was announced"
+        },
+        {
+          "company": "Bridʒ",
+          "startDate": "2017-11-13",
+          "notes": "CHECK: start date is when the label was announced",
+          "endDate": "2025-01-21"
+        },
+        {
+          "company": "ReH Entertainment",
+          "startDate": "2025-01-22",
+          "notes": "CHECK: exact day; January 2025 was reported by several outlets, the day only by a wiki"
+        }
+      ],
+      "members": [
+        {
+          "idol": "hyolyn-1990",
+          "joinDate": "2013-11-26"
+        }
+      ]
+    },
+    {
+      "slug": "soyou-solo",
+      "kind": "SOLO",
+      "name": "SOYOU",
+      "nativeName": "소유",
+      "debutDate": "2017-12-13",
+      "notes": "Debut date is EP 'RE:BORN'; she released duets earlier, such as 'Some' with Junggigo (2014)",
+      "companies": [
+        {
+          "company": "Starship Entertainment",
+          "startDate": "2017-12-13",
+          "endDate": "2021-09-08",
+          "notes": "CHECK: end date is when her departure was announced"
+        },
+        {
+          "company": "Big Planet Made Entertainment",
+          "startDate": "2021-09-29",
+          "endDate": "2024-01-31"
+        },
+        {
+          "company": "Magic Strawberry Sound",
+          "startDate": "2025-04-25",
+          "notes": "Start date is when the signing was announced"
+        }
+      ],
+      "members": [
+        {
+          "idol": "soyou-1992",
+          "joinDate": "2017-12-13"
+        }
+      ]
+    },
+    {
+      "slug": "hana-solo",
+      "kind": "SOLO",
+      "name": "Lim Haram",
+      "nativeName": "임하람",
+      "debutDate": "2020-06-22",
+      "aliases": ["HANA"],
+      "notes": "Pre-FIFTY FIFTY solo work under her birth name: 'Secret Crush' (짝사랑, 2020) and 'Ghost' (2023-10-30). CHECK: debut date (a video teaser says 2020-06-23) and company unknown",
+      "members": [
+        {
+          "idol": "hana-2006",
+          "joinDate": "2020-06-22"
         }
       ]
     }

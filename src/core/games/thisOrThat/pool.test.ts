@@ -51,3 +51,10 @@ test("card lines and chat text", () => {
   assert.deepEqual(contestantLines(c("iu", "IU", "SOLO")), { act: "Soloist", name: "IU" });
   assert.equal(contestantText(c("iu", "IU", "SOLO")), "IU");
 });
+
+test("a file's custom name replaces the act and the name", () => {
+  const chaewon = c("chaewon", "LE SSERAFIM");
+  assert.deepEqual(contestantLines(chaewon, "Chaebron"), { act: "", name: "Chaebron" });
+  assert.equal(contestantText(chaewon, "Chaebron"), "Chaebron");
+  assert.equal(contestantText(chaewon, null), "LE SSERAFIM CHAEWON");
+});

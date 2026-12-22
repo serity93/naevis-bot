@@ -506,10 +506,17 @@ sync. `media/` is not committed to git.
 **Rarities.** Every gif has a rarity: Common ★ (white), Uncommon ★★ (green),
 Rare ★★★ (blue), Epic ★★★★ (purple) or Legendary ★★★★★ (orange). Set them on
 the admin portal's **Media** page, which shows every gif with a rarity picker
-and can filter by act and rarity. New files start as Common. Rarities are kept
+and can filter by act, idol and rarity. Picking a rarity saves it straight
+away. New files start as Common. Rarities are kept
 in the database rather than in the folders, so the folder layout above doesn't
 change. They're matched to files by path, though: renaming or moving a file
 makes it a new Common file, and the old name drops out at the next sync.
+
+**Display names.** A gif can have a name of its own, set on its card on the
+**Media** page, which replaces the act and idol wherever that gif comes up: a
+pull's card and its chat announcement, This or That, and the admin portal. So
+"Chaebron" rather than "LE SSERAFIM Chaewon". Clear the name to go back to the
+usual text. Like rarities, names are matched to files by path.
 
 Each pull rolls a rarity first, then picks an idol with a gif of that rarity
 (each idol equally likely, however many gifs they have), then one of their

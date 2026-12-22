@@ -127,6 +127,7 @@ export interface PickedMedia {
   id: string;
   path: string;
   mimeType: string;
+  displayName: string | null; // shown wherever the act and idol would be
 }
 
 // A random enabled gif or clip for this idol in this act, of this tier when
@@ -140,7 +141,7 @@ export async function pickMedia(idolId: string, actId: string, rarity?: Rarity):
     where,
     orderBy: { id: "asc" },
     skip: Math.floor(Math.random() * count),
-    select: { id: true, path: true, mimeType: true },
+    select: { id: true, path: true, mimeType: true, displayName: true },
   });
 }
 

@@ -301,6 +301,17 @@
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 
+/* A file's custom name has no act above it. Side by side the line is kept, so
+   both cards' vote bars stay level. */
+.tot-act:empty::before {
+  content: "\00a0";
+}
+
+.tot-champion-card .tot-act:empty,
+.tot-recap-item .tot-act:empty {
+  display: none;
+}
+
 .tot-name {
   max-width: 100%;
   margin-top: -6px;

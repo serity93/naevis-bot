@@ -57,7 +57,7 @@ const rowSelect = {
   user: { select: { username: true, platform: true } },
   act: { select: { slug: true, name: true, kind: true } },
   idol: { select: { slug: true, stageName: true } },
-  media: { select: { path: true, rarity: true } },
+  media: { select: { path: true, rarity: true, displayName: true } },
 } satisfies Prisma.MediaSubmissionSelect;
 
 type Row = Prisma.MediaSubmissionGetPayload<{ select: typeof rowSelect }>;
@@ -114,6 +114,7 @@ function preview(row: Row): SafeHtml {
 }
 
 function who(row: Row): SafeHtml {
+  if (row.media?.displayName) return html`<strong>${row.media.displayName}</strong>`;
   if (row.act && row.idol) {
     const name =
       row.act.kind === "SOLO" && row.act.name.toLowerCase() === row.idol.stageName.toLowerCase()

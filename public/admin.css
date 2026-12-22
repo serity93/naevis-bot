@@ -353,6 +353,30 @@ table.odds input {
   white-space: nowrap;
 }
 
+.media-card .name-form {
+  display: flex;
+  gap: 6px;
+}
+
+.media-card .name-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.media-card .name-form button {
+  padding: 4px 10px;
+}
+
+/* Keeps its line when empty, so a card doesn't grow as it saves. */
+.media-card .save-status {
+  min-height: 1.5em;
+  color: var(--ok);
+}
+
+.media-card .save-status.bad {
+  color: var(--bad);
+}
+
 .media-card select {
   margin-top: 2px;
   border-color: var(--tier);
@@ -427,6 +451,13 @@ a.button {
   background: var(--accent);
   color: var(--on-accent);
   text-decoration: none;
+}
+
+a.button.secondary {
+  padding: 5px 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
 }
 
 table.acts + .pager {

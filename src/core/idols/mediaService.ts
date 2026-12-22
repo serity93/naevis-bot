@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "../../db/client.js";
 import { config } from "../../config.js";
@@ -121,6 +121,24 @@ export async function syncMediaFolder(): Promise<MediaSyncResult> {
   }
 
   return result;
+}
+
+// Deletes a file from the media folder for good, along with its row. Past pulls,
+// games and submissions that used it stay, without their link to it. The file
+// goes first: if that fails nothing has changed, and if the row's delete then
+// fails, the next sync disables it. Returns false when there's no such row.
+export async function deleteMedia(id: string): Promise<boolean> {
+  const media = await prisma.idolMedia.findUnique({ where: { id }, select: { path: true } });
+  if (!media) return false;
+  const gifs = path.join(mediaRoot(), GIFS_FOLDER);
+  const file = path.resolve(mediaRoot(), media.path);
+  // The sync only ever writes paths under gifs/. This makes sure a bad row
+  // can't delete anything else.
+  if (!file.startsWith(gifs + path.sep)) throw new Error(`Not a gif's path: ${media.path}`);
+  // force: a file that's already gone is fine, only its row is left to remove.
+  await rm(file, { force: true });
+  await prisma.idolMedia.deleteMany({ where: { id } });
+  return true;
 }
 
 export interface PickedMedia {

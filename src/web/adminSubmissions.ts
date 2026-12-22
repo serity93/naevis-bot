@@ -104,7 +104,9 @@ function ago(date: Date): string {
 }
 
 function preview(row: Row): SafeHtml {
-  if (row.status === "REJECTED") return html`<span class="hint">File deleted</span>`;
+  // An accepted file can be deleted later on the Media page.
+  if (row.status === "REJECTED" || (row.status === "ACCEPTED" && !row.media))
+    return html`<span class="hint">File deleted</span>`;
   const src =
     row.status === "ACCEPTED" && row.media ? mediaUrl(row.media.path) : `/admin/submissions/${row.id}/file`;
   if (row.mimeType.startsWith("video/")) {

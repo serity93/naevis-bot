@@ -367,9 +367,18 @@ table.odds input {
   padding: 4px 10px;
 }
 
-/* Keeps its line when empty, so a card doesn't grow as it saves. */
+.media-card .card-foot {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: start;
+}
+
+.media-card .delete {
+  color: var(--bad);
+}
+
 .media-card .save-status {
-  min-height: 1.5em;
   color: var(--ok);
 }
 

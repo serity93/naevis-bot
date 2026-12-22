@@ -518,6 +518,10 @@ pull's card and its chat announcement, This or That, and the admin portal. So
 "Chaebron" rather than "LE SSERAFIM Chaewon". Clear the name to go back to the
 usual text. Like rarities, names are matched to files by path.
 
+**Deleting.** **Delete** on a gif's card on the **Media** page removes the file
+from the media folder for good, after asking you to confirm. Past pulls and
+games that used it are kept.
+
 Each pull rolls a rarity first, then picks an idol with a gif of that rarity
 (each idol equally likely, however many gifs they have), then one of their
 gifs of that rarity. The odds are set under **Pull odds** on the admin page as

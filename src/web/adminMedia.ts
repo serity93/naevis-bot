@@ -2,8 +2,9 @@ import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db/client.js";
+import { logger } from "../logger.js";
 import { DISPLAY_NAME_MAX, parseDisplayName } from "../core/idols/displayName.js";
-import { mediaUrl } from "../core/idols/mediaService.js";
+import { deleteMedia, mediaUrl } from "../core/idols/mediaService.js";
 import { isRarity, RARITIES, type Rarity } from "../core/idols/rarity.js";
 import { requireAdmin } from "./auth.js";
 import { html, type SafeHtml } from "./html.js";
@@ -144,8 +145,8 @@ function thumbnail(row: MediaRow): SafeHtml {
   return html`<img src="${src}" alt="" loading="lazy" />`;
 }
 
-// public/admin-media.js saves the rarity and display name from here, and finds
-// the parts it updates by their classes.
+// public/admin-media.js saves the rarity and display name from here, deletes the
+// file after asking, and finds the parts it needs by their classes.
 function mediaCard(row: MediaRow): SafeHtml {
   const who = row.act.kind === "SOLO" ? row.act.name : `${row.act.name} ${row.idol.stageName}`;
   const file = path.posix.basename(row.path);
@@ -154,6 +155,7 @@ function mediaCard(row: MediaRow): SafeHtml {
     data-id="${row.id}"
     data-rarity="${row.rarity}"
     data-who="${who}"
+    data-file="${file}"
   >
     <div class="thumb">${thumbnail(row)}</div>
     <figcaption>
@@ -174,7 +176,10 @@ function mediaCard(row: MediaRow): SafeHtml {
         />
         <button type="submit" disabled>Save</button>
       </form>
-      <span class="save-status" role="status"></span>
+      <div class="card-foot">
+        <span class="save-status" role="status"></span>
+        <button type="button" class="link delete" aria-label="Delete ${file}">Delete</button>
+      </div>
     </figcaption>
   </figure>`;
 }
@@ -346,6 +351,25 @@ export function registerAdminMediaRoutes(app: FastifyInstance): void {
       });
       if (!saved) return reply.code(404).send({ error: "That file is no longer in the database." });
       return reply.send(saved);
+    },
+  );
+
+  // Deletes one file for good. admin-media.js asks for confirmation first.
+  app.post<{ Params: { id: string } }>(
+    "/admin/media/:id/delete",
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const { id } = request.params;
+      try {
+        if (!(await deleteMedia(id))) {
+          return reply.code(404).send({ error: "That file is no longer in the database." });
+        }
+      } catch (err) {
+        logger.error({ err, id }, "Failed to delete a media file");
+        return reply.code(500).send({ error: "Couldn't delete it, see the bot's logs." });
+      }
+      logger.info({ id, by: request.admin!.login }, "Deleted a media file");
+      return reply.send({ deleted: true });
     },
   );
 

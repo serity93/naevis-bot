@@ -1,16 +1,17 @@
 // The Media page: filters apply as soon as they change, a rarity is saved the
 // moment it's picked, and a display name by the Save button on its own card.
+// Delete asks first.
 
 (() => {
   const filters = document.getElementById("media-filters");
   filters.addEventListener("change", () => filters.submit());
   const rarityFilter = filters.elements.rarity.value;
 
-  async function save(card, changes) {
-    const res = await fetch(`/admin/media/${encodeURIComponent(card.dataset.id)}`, {
+  async function post(card, action, data) {
+    const res = await fetch(`/admin/media/${encodeURIComponent(card.dataset.id)}${action}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(changes),
+      body: JSON.stringify(data),
       // Finishes even if a filter or page link is clicked straight after.
       keepalive: true,
     }).catch(() => {
@@ -18,9 +19,11 @@
     });
     if (res.status === 401) throw new Error("Signed out. Reload to sign in.");
     const body = await res.json().catch(() => null);
-    if (!res.ok || !body) throw new Error(body?.error ?? "Couldn't save.");
+    if (!res.ok || !body) throw new Error(body?.error ?? "That didn't work.");
     return body;
   }
+
+  const save = (card, changes) => post(card, "", changes);
 
   function setUpCard(card) {
     const pick = card.querySelector(".rarity-pick");
@@ -93,6 +96,28 @@
         say(err.message, true);
       }
       refreshButton();
+    });
+
+    const remove = card.querySelector(".delete");
+    remove.addEventListener("click", async () => {
+      const name = card.querySelector(".shown-name").textContent;
+      const question = `Delete ${name} (${card.dataset.file})?\n\nThe file is removed from the media folder for good. This can't be undone.`;
+      if (!confirm(question)) return;
+      remove.disabled = true;
+      try {
+        await post(card, "/delete", {});
+      } catch (err) {
+        say(err.message, true);
+        remove.disabled = false;
+        return;
+      }
+      // Reloading brings every count and page up to date, and keeps the scroll
+      // position. An earlier message in the address would show again, though.
+      const url = new URL(location.href);
+      url.searchParams.delete("msg");
+      url.searchParams.delete("err");
+      history.replaceState(null, "", url);
+      location.reload();
     });
   }
 

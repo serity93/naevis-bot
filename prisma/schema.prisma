@@ -545,6 +545,7 @@ model MediaSubmission {
 
 enum GameKind {
   THIS_OR_THAT_IDOL
+  GUESS_THE_IDOL
 }
 
 enum GameStatus {
@@ -558,6 +559,7 @@ enum RoundOutcome {
   WIN // one side had more votes
   TIEBREAK // a tie, settled by a random pick
   TIE // a tie left standing (This or That's normal mode)
+  NO_WINNER // nobody guessed right
 }
 
 model Game {
@@ -603,7 +605,7 @@ model GameRoundIdol {
   id       String     @id @default(cuid())
   roundId  String
   round    GameRound  @relation(fields: [roundId], references: [id], onDelete: Cascade)
-  slot     Int // 1 or 2: the number viewers typed to vote for it
+  slot     Int // 1 or 2: the number viewers typed to vote for it. Always 1 for a guessing game
   idolId   String
   idol     Idol       @relation(fields: [idolId], references: [id], onDelete: Cascade)
   actId    String
@@ -625,7 +627,7 @@ model GameVote {
   round     GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  choice    String // "1" or "2" in This or That; a guess in later games
+  choice    String // "1" or "2" in This or That; the winning guess in Guess the Idol
   createdAt DateTime
 
   @@unique([roundId, userId])

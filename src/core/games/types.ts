@@ -13,6 +13,8 @@ export interface Participant {
   platform: Platform;
   externalId: string;
   displayName: string;
+  // The channel's own streamer, who sees the overlay before chat does.
+  isStreamer?: boolean;
 }
 
 export function participantKey(p: Pick<Participant, "platform" | "externalId">): string {
@@ -37,6 +39,8 @@ export interface GameStatusView {
   endsAt: number | null;
   sides: { label: string; votes: number }[] | null;
   totalVotes: number;
+  // Anything else worth a line, e.g. which zoom a guessing round is on.
+  note: string | null;
   startedByLogin: string;
 }
 

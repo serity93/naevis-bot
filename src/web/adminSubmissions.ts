@@ -57,7 +57,7 @@ const rowSelect = {
   user: { select: { username: true, platform: true } },
   act: { select: { slug: true, name: true, kind: true } },
   idol: { select: { slug: true, stageName: true } },
-  media: { select: { path: true, rarity: true } },
+  media: { select: { path: true, rarity: true, displayName: true } },
 } satisfies Prisma.MediaSubmissionSelect;
 
 type Row = Prisma.MediaSubmissionGetPayload<{ select: typeof rowSelect }>;
@@ -104,7 +104,9 @@ function ago(date: Date): string {
 }
 
 function preview(row: Row): SafeHtml {
-  if (row.status === "REJECTED") return html`<span class="hint">File deleted</span>`;
+  // An accepted file can be deleted later on the Media page.
+  if (row.status === "REJECTED" || (row.status === "ACCEPTED" && !row.media))
+    return html`<span class="hint">File deleted</span>`;
   const src =
     row.status === "ACCEPTED" && row.media ? mediaUrl(row.media.path) : `/admin/submissions/${row.id}/file`;
   if (row.mimeType.startsWith("video/")) {
@@ -114,6 +116,7 @@ function preview(row: Row): SafeHtml {
 }
 
 function who(row: Row): SafeHtml {
+  if (row.media?.displayName) return html`<strong>${row.media.displayName}</strong>`;
   if (row.act && row.idol) {
     const name =
       row.act.kind === "SOLO" && row.act.name.toLowerCase() === row.idol.stageName.toLowerCase()

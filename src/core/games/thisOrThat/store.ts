@@ -18,6 +18,13 @@ export interface ThisOrThatRoundRecord {
 export async function saveThisOrThatRound(record: ThisOrThatRoundRecord): Promise<void> {
   const userIds = await userIdsFor(record.votes.map((v) => v.participant));
   await prisma.$transaction(async (tx) => {
+    // A file can be deleted in the portal while it's on screen. The round is
+    // still worth keeping, without it.
+    const media = await tx.idolMedia.findMany({
+      where: { id: { in: record.sides.flatMap((s) => s.mediaId ?? []) } },
+      select: { id: true },
+    });
+    const stillThere = new Set(media.map((m) => m.id));
     const round = await tx.gameRound.create({
       data: {
         gameId: record.gameId,
@@ -29,7 +36,7 @@ export async function saveThisOrThatRound(record: ThisOrThatRoundRecord): Promis
             slot: i + 1,
             idolId: side.contestant.idolId,
             actId: side.contestant.actId,
-            mediaId: side.mediaId,
+            mediaId: side.mediaId !== null && stillThere.has(side.mediaId) ? side.mediaId : null,
             votes: side.votes,
             isWinner: side.isWinner,
           })),

@@ -7,7 +7,7 @@ export interface ThisOrThatCard {
   // Stays the same while the same idol stays on stage, so the overlay can
   // tell a champion staying put from a new challenger coming in.
   key: string;
-  act: string;
+  act: string; // empty when the file's custom name stands in for act and name
   name: string;
   mediaUrl: string | null;
   mimeType: string | null;

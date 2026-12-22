@@ -10,13 +10,16 @@ export interface Contestant {
 }
 
 // The two lines on a card: the act, then the name. A solo act's name is what
-// the solo work is released under, so it's the name, under "Soloist".
-export function contestantLines(c: Contestant): { act: string; name: string } {
+// the solo work is released under, so it's the name, under "Soloist". The
+// custom name of the file they're shown with replaces both lines.
+export function contestantLines(c: Contestant, displayName?: string | null): { act: string; name: string } {
+  if (displayName) return { act: "", name: displayName };
   return c.actKind === "SOLO" ? { act: "Soloist", name: c.actName } : { act: c.actName, name: c.stageName };
 }
 
-// "aespa Karina", or "IU" for a soloist, for chat.
-export function contestantText(c: Contestant): string {
+// "aespa Karina", or "IU" for a soloist, for chat. Or their file's custom name.
+export function contestantText(c: Contestant, displayName?: string | null): string {
+  if (displayName) return displayName;
   return c.actKind === "SOLO" ? c.actName : `${c.actName} ${c.stageName}`;
 }
 

@@ -187,6 +187,7 @@ async function recentGames(): Promise<RecentGame[]> {
               actId: true,
               idol: { select: { stageName: true } },
               act: { select: { name: true, kind: true } },
+              media: { select: { displayName: true } },
             },
           },
         },
@@ -197,14 +198,17 @@ async function recentGames(): Promise<RecentGame[]> {
     const parsed = thisOrThatConfigSchema.safeParse(row.config);
     const config = parsed.success ? parsed.data : null;
     const winners = row.rounds.flatMap((r) => r.idols);
-    const text = (w: (typeof winners)[number]) =>
-      contestantText({
-        idolId: w.idolId,
-        actId: w.actId,
-        stageName: w.idol.stageName,
-        actName: w.act.name,
-        actKind: w.act.kind,
-      });
+    const text = (w: (typeof winners)[number], displayName = w.media?.displayName) =>
+      contestantText(
+        {
+          idolId: w.idolId,
+          actId: w.actId,
+          stageName: w.idol.stageName,
+          actName: w.act.name,
+          actKind: w.act.kind,
+        },
+        displayName,
+      );
     let result = "";
     if (config?.mode === "elimination") {
       // The champion is whoever won the last round played.
@@ -215,6 +219,9 @@ async function recentGames(): Promise<RecentGame[]> {
       for (const w of winners) {
         const key = `${w.idolId}:${w.actId}`;
         const entry = wins.get(key) ?? { name: text(w), count: 0 };
+        // An idol can win with different files. Only a custom name shared by
+        // all of them describes the lot.
+        if (entry.name !== text(w)) entry.name = text(w, null);
         entry.count++;
         wins.set(key, entry);
       }

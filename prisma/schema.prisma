@@ -382,9 +382,10 @@ enum Rarity {
 // MEDIA_DIR/gifs/<actSlug>/<idolSlug>/ and are written by the media sync: a file
 // that disappears disables its row rather than deleting it.
 //
-// Rarity is set in the admin portal rather than by folder, so re-rating a file
-// never moves it. The row is found by its path, though, so renaming or moving a
-// file makes a new row at COMMON and disables the old one.
+// Rarity and displayName are set in the admin portal rather than by folder, so
+// changing them never moves the file. The row is found by its path, though, so
+// renaming or moving a file makes a new row at COMMON with no display name, and
+// disables the old one.
 model IdolMedia {
   id        String   @id @default(cuid())
   idolId    String
@@ -396,6 +397,10 @@ model IdolMedia {
   enabled   Boolean  @default(true)
   rarity    Rarity   @default(COMMON)
   createdAt DateTime @default(now())
+
+  // Shown in place of the act and idol wherever this file is, on the overlay,
+  // in chat and in the portal, e.g. "Chaebron". null shows them as usual.
+  displayName String?
 
   pulls      IdolPull[]
   submission MediaSubmission? // set when it came in as a viewer submission

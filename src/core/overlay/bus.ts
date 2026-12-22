@@ -14,7 +14,7 @@ export const PULL_TIMING = {
 // the browser never sees database ids.
 export interface OverlayPullEvent {
   type: "pull";
-  text: string; // formatPull(), e.g. "LE SSERAFIM Chaewon"
+  text: string; // formatPull(), e.g. "LE SSERAFIM Chaewon", or the file's display name
   pulledBy: string; // the viewer, or the admin for a portal test
   mediaUrl: string | null; // null shows a text-only card
   mimeType: string | null;

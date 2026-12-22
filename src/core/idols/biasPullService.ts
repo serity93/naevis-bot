@@ -94,7 +94,9 @@ export async function performBiasPull(request: BiasPullRequest): Promise<BiasPul
     throw err;
   }
 
-  const text = formatPull(pull);
+  // A file's custom name stands in for the act and idol, on the overlay and in
+  // chat alike.
+  const text = media?.displayName ?? formatPull(pull);
   const pulledBias = await isBias(user.accountId, pull);
   const tier = rarityInfo(rarity);
   const { revealed, deferred } = overlayBus.queuePull({

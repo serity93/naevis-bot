@@ -353,6 +353,39 @@ table.odds input {
   white-space: nowrap;
 }
 
+.media-card .name-form {
+  display: flex;
+  gap: 6px;
+}
+
+.media-card .name-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.media-card .name-form button {
+  padding: 4px 10px;
+}
+
+.media-card .card-foot {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: start;
+}
+
+.media-card .delete {
+  color: var(--bad);
+}
+
+.media-card .save-status {
+  color: var(--ok);
+}
+
+.media-card .save-status.bad {
+  color: var(--bad);
+}
+
 .media-card select {
   margin-top: 2px;
   border-color: var(--tier);
@@ -427,6 +460,13 @@ a.button {
   background: var(--accent);
   color: var(--on-accent);
   text-decoration: none;
+}
+
+a.button.secondary {
+  padding: 5px 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
 }
 
 table.acts + .pager {

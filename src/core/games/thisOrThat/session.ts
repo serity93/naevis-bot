@@ -62,6 +62,11 @@ interface Entry {
   media: PickedMedia | null;
 }
 
+// What to call an entry in text: its file's custom name, or its act and idol.
+function entryText(entry: Entry): string {
+  return contestantText(entry.contestant, entry.media?.displayName);
+}
+
 // One game of This or That, from the intro to game over. Votes are chat
 // messages of exactly "1" or "2".
 export class ThisOrThatSession implements GameSession {
@@ -126,13 +131,7 @@ export class ThisOrThatSession implements GameSession {
 
       this.enter("voting", c.roundSeconds * 1000);
       this.announce(
-        say.roundStart(
-          round,
-          c.rounds,
-          c.roundSeconds,
-          contestantText(entries[0].contestant),
-          contestantText(entries[1].contestant),
-        ),
+        say.roundStart(round, c.rounds, c.roundSeconds, entryText(entries[0]), entryText(entries[1])),
       );
       this.startVotesTimer();
       await sleep(c.roundSeconds * 1000, signal);
@@ -166,7 +165,7 @@ export class ThisOrThatSession implements GameSession {
     this.enter("gameover", THIS_OR_THAT_TIMING.gameOverMs);
     this.announce(
       this.champion
-        ? say.gameOverChampion(contestantText(this.champion.entry.contestant), this.champion.streak)
+        ? say.gameOverChampion(entryText(this.champion.entry), this.champion.streak)
         : say.gameOver(),
     );
     await sleep(THIS_OR_THAT_TIMING.gameOverMs, signal);
@@ -203,7 +202,7 @@ export class ThisOrThatSession implements GameSession {
       totalRounds: this.deps.config.rounds,
       endsAt: this.endsAt,
       sides: this.entries
-        ? this.entries.map((e, i) => ({ label: contestantText(e.contestant), votes: counts[i] ?? 0 }))
+        ? this.entries.map((e, i) => ({ label: entryText(e), votes: counts[i] ?? 0 }))
         : null,
       totalVotes: this.box?.total ?? 0,
       startedByLogin: this.deps.startedByLogin,
@@ -257,7 +256,7 @@ export class ThisOrThatSession implements GameSession {
   private resultMessage(round: number, counts: [number, number]): string {
     const winner = this.winner;
     if (winner === null) return say.tie(round, counts[0]);
-    const name = contestantText(this.entries![winner].contestant);
+    const name = entryText(this.entries![winner]);
     if (this.outcome === "TIEBREAK") return say.tiebreakWin(round, name);
     return say.win(round, name, percentages(counts)[winner]!, counts[winner]);
   }
@@ -279,7 +278,7 @@ export class ThisOrThatSession implements GameSession {
     const reigning = this.champion?.entry.key === entry.key ? this.champion : null;
     return {
       key: entry.key,
-      ...contestantLines(entry.contestant),
+      ...contestantLines(entry.contestant, entry.media?.displayName),
       mediaUrl: entry.media ? mediaUrl(entry.media.path) : null,
       mimeType: entry.media?.mimeType ?? null,
       crowned: reigning !== null,
@@ -316,7 +315,7 @@ export class ThisOrThatSession implements GameSession {
           ? {
               card: this.card(this.champion.entry),
               streak: this.champion.streak,
-              defeated: this.champion.defeated.map((e) => contestantText(e.contestant)),
+              defeated: this.champion.defeated.map(entryText),
             }
           : null,
       recap:

@@ -13,8 +13,6 @@ export interface Participant {
   platform: Platform;
   externalId: string;
   displayName: string;
-  // The channel's own streamer, who sees the overlay before chat does.
-  isStreamer?: boolean;
 }
 
 export function participantKey(p: Pick<Participant, "platform" | "externalId">): string {

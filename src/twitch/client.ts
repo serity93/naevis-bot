@@ -63,12 +63,7 @@ export async function startTwitchBot(): Promise<TwitchBot> {
       channel.replace(/^#/, "").toLowerCase() === streamChannel() &&
       games.handleChat(
         STREAM_VENUE,
-        {
-          platform: "twitch",
-          externalId: msg.userInfo.userId,
-          displayName: msg.userInfo.displayName,
-          isStreamer: msg.userInfo.isBroadcaster,
-        },
+        { platform: "twitch", externalId: msg.userInfo.userId, displayName: msg.userInfo.displayName },
         text,
       )
     ) {

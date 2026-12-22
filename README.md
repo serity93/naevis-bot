@@ -644,9 +644,9 @@ idol is still named.
 - **Points**: 3 for a win at the first zoom, 2 at the second, 1 once the whole
   picture shows. Ties go to whoever took less time over their wins in all.
 - **Stream delay**: viewers see the stream a few seconds late, so guesses are
-  still taken for 3 seconds after "Time's up!". The streamer sees the picture
-  before chat does, so their own guesses never win, and the portal's live panel
-  doesn't show the answer until the round is over.
+  still taken for 3 seconds after "Time's up!". The streamer can play too, and
+  sees the picture before chat does. The portal's live panel doesn't show the
+  answer until the round is over.
 
 At the end, third, second and first place are revealed in turn, first as the
 champion, followed by the rest of the top ten. Only viewers who won a round are

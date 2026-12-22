@@ -1,5 +1,5 @@
 import { prisma } from "../../../db/client.js";
-import { ContestantPicker, type Contestant } from "../thisOrThat/pool.js";
+import type { Contestant } from "../thisOrThat/pool.js";
 import type { GuessTheIdolConfig } from "./config.js";
 import { acceptedGuesses, matchesMedia, type AnswerNames } from "./logic.js";
 
@@ -101,8 +101,10 @@ export function picturesIdols(pictures: readonly Picture[]): number {
 // repeats until everyone has had a turn, and then with a file that hasn't been
 // shown yet while there is one.
 export class PicturePicker {
-  private readonly idols: ContestantPicker;
-  private readonly files = new Map<string, Picture[]>();
+  // Idol id, then act id, to that pair's files.
+  private readonly idols = new Map<string, Map<string, Picture[]>>();
+  // Idols still to come before anyone repeats.
+  private readonly waiting = new Set<string>();
   private readonly shown = new Set<string>();
   private lastIdol: string | null = null;
 
@@ -111,36 +113,35 @@ export class PicturePicker {
     private readonly rng: () => number = Math.random,
   ) {
     for (const p of pictures) {
-      const key = this.key(p.contestant);
-      const list = this.files.get(key) ?? [];
-      list.push(p);
-      this.files.set(key, list);
+      const { idolId, actId } = p.contestant;
+      const acts = this.idols.get(idolId) ?? new Map<string, Picture[]>();
+      acts.set(actId, [...(acts.get(actId) ?? []), p]);
+      this.idols.set(idolId, acts);
     }
-    this.idols = new ContestantPicker(
-      [...this.files.values()].map((list) => list[0]!.contestant),
-      rng,
-    );
   }
 
   next(): Picture | null {
+    if (this.idols.size === 0) return null;
+    if (this.waiting.size === 0) for (const id of this.idols.keys()) this.waiting.add(id);
     // Never the same idol twice running, unless they're the only one.
-    const last = new Set(this.lastIdol ? [this.lastIdol] : []);
-    const contestant = this.idols.next(last) ?? this.idols.next();
-    if (!contestant) return null;
-    this.lastIdol = contestant.idolId;
-    const files = this.files.get(this.key(contestant))!;
+    const others = [...this.waiting].filter((id) => id !== this.lastIdol);
+    const idolId = this.pick(others.length > 0 ? others : [...this.waiting]);
+    this.waiting.delete(idolId);
+    this.lastIdol = idolId;
+
+    const files = this.pick([...this.idols.get(idolId)!.values()]);
     let fresh = files.filter((f) => !this.shown.has(f.mediaId));
     if (fresh.length === 0) {
       for (const f of files) this.shown.delete(f.mediaId);
       fresh = files;
     }
-    const picture = fresh[Math.floor(this.rng() * fresh.length)]!;
+    const picture = this.pick(fresh);
     this.shown.add(picture.mediaId);
     return picture;
   }
 
-  private key(c: Contestant): string {
-    return `${c.idolId}:${c.actId}`;
+  private pick<T>(items: readonly T[]): T {
+    return items[Math.floor(this.rng() * items.length)]!;
   }
 }
 

@@ -26,11 +26,10 @@ const picture = (idol: string, file: string, act = "Group"): Picture => ({
   names: { idol: [idol], act: { kind: "GROUP", names: [act] }, groups: [act, "Other"] },
 });
 
-const viewer = (name: string, isStreamer = false) => ({
+const viewer = (name: string) => ({
   platform: "twitch" as const,
   externalId: name,
   displayName: name,
-  isStreamer,
 });
 
 interface Options {
@@ -129,7 +128,7 @@ test("a guess in the grace period counts, one after it doesn't", async () => {
   assert.equal(tooLate.shown.at(-1)!.leaderboard!.top.length, 0);
 });
 
-test("the streamer can't win, and hard mode needs the picture's own act", async () => {
+test("hard mode needs the picture's own act", async () => {
   const { shown } = await play({
     requireAct: true,
     onShow: (s, session) => {
@@ -137,7 +136,6 @@ test("the streamer can't win, and hard mode needs the picture's own act", async 
       if (s.zoom === 0) {
         assert.equal(session.handleMessage(viewer("a"), "karina"), false);
         assert.equal(session.handleMessage(viewer("b"), "other karina"), false);
-        assert.equal(session.handleMessage(viewer("host", true), "group karina"), true);
       }
       if (s.zoom === 1) session.handleMessage(viewer("c"), "group karina");
     },
@@ -161,12 +159,16 @@ test("idols come up equally often, and files don't repeat while others are left"
     picture("B", "b1"),
     picture("C", "c1"),
   ];
-  const picker = new PicturePicker(pictures);
-  const drawn = Array.from({ length: 9 }, () => picker.next()!);
-  for (let lap = 0; lap < 3; lap++) {
-    const idols = drawn.slice(lap * 3, lap * 3 + 3).map((p) => p.contestant.idolId);
-    assert.deepEqual(idols.sort(), ["A", "B", "C"]);
+  // Many games, since a slip here only shows up on some draws.
+  for (let game = 0; game < 200; game++) {
+    const picker = new PicturePicker(pictures);
+    const drawn = Array.from({ length: 9 }, () => picker.next()!);
+    const idols = drawn.map((p) => p.contestant.idolId);
+    for (let lap = 0; lap < 3; lap++) {
+      assert.deepEqual(idols.slice(lap * 3, lap * 3 + 3).sort(), ["A", "B", "C"]);
+    }
+    assert.ok(idols.every((id, i) => id !== idols[i - 1]));
+    const files = drawn.filter((p) => p.contestant.idolId === "A").map((p) => p.mediaId);
+    assert.deepEqual(files.sort(), ["a1", "a2", "a3"]);
   }
-  const files = drawn.filter((p) => p.contestant.idolId === "A").map((p) => p.mediaId);
-  assert.deepEqual(files.sort(), ["a1", "a2", "a3"]);
 });

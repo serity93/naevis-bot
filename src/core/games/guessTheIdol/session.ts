@@ -175,9 +175,8 @@ export class GuessTheIdolSession implements GameSession {
     const round = this.round;
     if (!round || !round.accepted.has(guessKey(text))) return false;
     // The right answer is taken even when it's too late to win, so it doesn't
-    // reach commands or AI chat. The streamer sees the picture before chat
-    // does, so theirs never wins.
-    if (round.open && !round.win && !participant.isStreamer) {
+    // reach commands or AI chat.
+    if (round.open && !round.win) {
       const at = new Date();
       round.win = {
         key: participantKey(participant),

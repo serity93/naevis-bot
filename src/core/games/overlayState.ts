@@ -53,7 +53,46 @@ export interface ThisOrThatOverlayState {
   preload: string[];
 }
 
-export type GameOverlayState = ThisOrThatOverlayState;
+export type GuessTheIdolPhase = "intro" | "guessing" | "timesup" | "result" | "gameover" | "stopped";
+
+export interface GuessTheIdolOverlayState {
+  kind: "guessTheIdol";
+  gameId: string;
+  // Goes up with every snapshot of this game.
+  seq: number;
+  phase: GuessTheIdolPhase;
+  title: string;
+  subtitle: string | null;
+  // Hard mode: the act has to be named too.
+  requireAct: boolean;
+  round: number;
+  totalRounds: number;
+  // As in This or That. While guessing they cover the whole round, not just
+  // the zoom it's on.
+  endsAt: number;
+  phaseMs: number;
+  serverNow: number;
+  // Which zoom is showing, from 0, how many there are, and what a win at this
+  // one is worth.
+  zoom: number;
+  zooms: number;
+  points: number;
+  // The picture, enlarged scale times around focus, a point given as fractions
+  // of its width and height. Null outside a round.
+  picture: { url: string; mimeType: string; scale: number; focus: { x: number; y: number } } | null;
+  // Both null until the result. A null winner then means nobody got it.
+  answer: { act: string; name: string } | null;
+  winner: { name: string; points: number } | null;
+  // Game over: who won rounds, best first, and how many didn't fit.
+  leaderboard: {
+    top: { place: number; name: string; points: number; wins: number }[];
+    more: number;
+  } | null;
+  // Files the next round will show, to load ahead of time.
+  preload: string[];
+}
+
+export type GameOverlayState = ThisOrThatOverlayState | GuessTheIdolOverlayState;
 
 // The running tally, sent several times a second while voting is open. Small
 // so it can be. votes and percents are null while they're hidden.

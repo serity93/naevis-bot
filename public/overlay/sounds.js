@@ -5,6 +5,7 @@
 //   media/sounds/drumroll.mp3   (cut off at the reveal, so ~3.5 s is ideal)
 //   media/sounds/flash.mp3      (the same for every rarity)
 //   media/sounds/celebrate.mp3
+//   media/sounds/sad.mp3        (nobody guessed the idol)
 // replaces any of them. The overlay asks the server which exist when it loads,
 // so reload the OBS source after adding or changing them.
 //
@@ -185,6 +186,62 @@ window.Sounds = (() => {
     tone(c, 1568, t, 0.07, 0.12, "triangle");
   }
 
+  // The picture zooming out: a short rising whoosh.
+  function synthZoom(c) {
+    const t = c.currentTime + 0.01;
+    const air = c.createBufferSource();
+    air.buffer = noise(c);
+    const band = c.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = 1.2;
+    band.frequency.setValueAtTime(350, t);
+    band.frequency.exponentialRampToValueAtTime(2600, t + 0.45);
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.35, t + 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    air.connect(band).connect(gain).connect(master);
+    air.start(t, 0, 0.6);
+  }
+
+  // Nobody got it: a muted trombone sighing down four notes, the last one
+  // long and wobbling.
+  function synthSad(c) {
+    const t = c.currentTime + 0.02;
+    const notes = [293.66, 277.18, 261.63, 246.94]; // D C# C B
+    notes.forEach((freq, i) => {
+      const last = i === notes.length - 1;
+      const at = t + i * 0.36;
+      const length = last ? 1.3 : 0.32;
+      const osc = c.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, at);
+      osc.frequency.linearRampToValueAtTime(freq * (last ? 0.9 : 0.985), at + length);
+      if (last) {
+        const wobble = c.createOscillator();
+        const depth = c.createGain();
+        wobble.frequency.value = 5.5;
+        depth.gain.value = 7;
+        wobble.connect(depth).connect(osc.frequency);
+        wobble.start(at);
+        wobble.stop(at + length);
+      }
+      const mute = c.createBiquadFilter();
+      mute.type = "lowpass";
+      mute.frequency.setValueAtTime(500, at);
+      mute.frequency.linearRampToValueAtTime(1300, at + 0.09);
+      mute.frequency.linearRampToValueAtTime(450, at + length);
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.linearRampToValueAtTime(0.32, at + 0.04);
+      gain.gain.setValueAtTime(0.32, at + length * 0.6);
+      gain.gain.linearRampToValueAtTime(0.0001, at + length);
+      osc.connect(mute).connect(gain).connect(master);
+      osc.start(at);
+      osc.stop(at + length + 0.02);
+    });
+  }
+
   function playFile(url, maxSeconds) {
     const el = new Audio(url);
     el.play().catch(() => {});
@@ -213,6 +270,15 @@ window.Sounds = (() => {
     tiebreakTick() {
       const c = audio();
       if (c) synthBlip(c);
+    },
+    zoom() {
+      const c = audio();
+      if (c) synthZoom(c);
+    },
+    sad() {
+      if (files.sad) return playFile(files.sad);
+      const c = audio();
+      if (c) synthSad(c);
     },
     // stars: the pulled tier, 1 (common) to 5 (legendary).
     flash(stars) {

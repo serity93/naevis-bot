@@ -58,7 +58,7 @@ export async function startTwitchBot(): Promise<TwitchBot> {
       logger.error({ err }, "Failed to record Twitch message activity");
     });
 
-    // A vote in a game on stream is taken by the game and goes no further.
+    // A vote or a right guess in a game on stream is taken by the game and goes no further.
     if (
       channel.replace(/^#/, "").toLowerCase() === streamChannel() &&
       games.handleChat(

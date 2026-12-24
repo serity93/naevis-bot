@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../db/client.js";
 import { logger } from "../logger.js";
-import { games } from "../core/games/gameManager.js";
+import { games, type StartResult } from "../core/games/gameManager.js";
 import { STREAM_VENUE } from "../core/games/types.js";
 import {
   DEFAULT_THIS_OR_THAT_CONFIG,
@@ -9,6 +9,15 @@ import {
   thisOrThatConfigSchema,
   type ThisOrThatConfig,
 } from "../core/games/thisOrThat/config.js";
+import {
+  DEFAULT_GUESS_THE_IDOL_CONFIG,
+  GUESS_THE_IDOL_LIMITS,
+  guessTheIdolConfigSchema,
+  type GuessTheIdolConfig,
+} from "../core/games/guessTheIdol/config.js";
+import { isMoving, standings } from "../core/games/guessTheIdol/logic.js";
+import { loadPictures, picturesIdols, type Picture } from "../core/games/guessTheIdol/pool.js";
+import type { GuessRoundData } from "../core/games/guessTheIdol/store.js";
 import { roundsWithoutRepeats } from "../core/games/thisOrThat/logic.js";
 import {
   contestantText,
@@ -32,12 +41,17 @@ function back(flash: Flash): string {
 const COMING_SOON = [
   { title: "This or That (songs)", about: "Two songs, chat picks one." },
   { title: "Guess the lyric", about: "A line from a song with a gap; first right answer wins." },
-  { title: "Guess the idol", about: "An image or clip; chat names the idol." },
 ];
+
+interface ActChoice {
+  id: string;
+  name: string;
+  idols: number;
+}
 
 // Acts with at least one idol who can play, with how many, for the group
 // filter.
-function actsInPool(pool: Contestant[]) {
+function actsInPool(pool: Contestant[]): ActChoice[] {
   const byAct = new Map<string, { id: string; name: string; idols: Set<string> }>();
   for (const c of pool) {
     const act = byAct.get(c.actId) ?? {
@@ -53,29 +67,61 @@ function actsInPool(pool: Contestant[]) {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
-async function lastConfig(): Promise<ThisOrThatConfig> {
+async function lastThisOrThat(): Promise<ThisOrThatConfig> {
   const stored = await getSetting("games.thisOrThat.lastConfig");
   const parsed = thisOrThatConfigSchema.safeParse(stored);
   return parsed.success ? parsed.data : DEFAULT_THIS_OR_THAT_CONFIG;
 }
 
+async function lastGuessTheIdol(): Promise<GuessTheIdolConfig> {
+  const stored = await getSetting("games.guessTheIdol.lastConfig");
+  const parsed = guessTheIdolConfigSchema.safeParse(stored);
+  return parsed.success ? parsed.data : DEFAULT_GUESS_THE_IDOL_CONFIG;
+}
+
 function numberField(
-  name: keyof typeof THIS_OR_THAT_LIMITS,
+  name: string,
+  { min, max }: { min: number; max: number },
   label: string,
   value: number,
   suffix = "",
 ): SafeHtml {
-  const { min, max } = THIS_OR_THAT_LIMITS[name];
   return html`<label>
     ${label}${suffix ? html` <span class="hint">(${suffix})</span>` : ""}
     <input name="${name}" type="number" min="${min}" max="${max}" step="1" value="${value}" required />
   </label>`;
 }
 
-function startForm(config: ThisOrThatConfig, pool: Contestant[], canStart: string | null): SafeHtml {
+// The "Only these groups" picker every game has.
+function actFilter(acts: ActChoice[], actIds: string[], hint: string): SafeHtml {
+  const selected = new Set(actIds);
+  return html`<details class="act-filter" ${selected.size > 0 ? html`open` : ""}>
+    <summary>
+      Only these groups
+      <span class="hint">${selected.size > 0 ? `${selected.size} picked` : "every group"}</span>
+    </summary>
+    <p class="hint">${hint}</p>
+    <div class="act-grid">
+      ${acts.map(
+        (a) =>
+          html`<label class="check">
+            <input type="checkbox" name="actIds" value="${a.id}" ${selected.has(a.id) ? html`checked` : ""} />
+            ${a.name} <span class="hint">${a.idols}</span>
+          </label>`,
+      )}
+    </div>
+  </details>`;
+}
+
+function startButton(label: string, blocker: string | null): SafeHtml {
+  return html`<div class="row">
+    <button type="submit" ${blocker ? html`disabled` : ""}>${label}</button>
+    ${blocker ? html`<span class="bad">${blocker}</span>` : ""}
+  </div>`;
+}
+
+function thisOrThatForm(config: ThisOrThatConfig, pool: Contestant[], canStart: string | null): SafeHtml {
   const idols = distinctIdols(pool);
-  const acts = actsInPool(pool);
-  const selected = new Set(config.actIds);
   return html`<p>
       Two idols side by side; chat types <strong>1</strong> or <strong>2</strong> to vote. In
       <strong>elimination</strong> the winner stays on and the loser is replaced, until one champion is left.
@@ -98,9 +144,21 @@ function startForm(config: ThisOrThatConfig, pool: Contestant[], canStart: strin
             </option>
           </select>
         </label>
-        ${numberField("rounds", "Rounds", config.rounds)}
-        ${numberField("roundSeconds", "Voting time", config.roundSeconds, "seconds")}
-        ${numberField("pauseSeconds", "Pause between rounds", config.pauseSeconds, "seconds")}
+        ${numberField("rounds", THIS_OR_THAT_LIMITS.rounds, "Rounds", config.rounds)}
+        ${numberField(
+          "roundSeconds",
+          THIS_OR_THAT_LIMITS.roundSeconds,
+          "Voting time",
+          config.roundSeconds,
+          "seconds",
+        )}
+        ${numberField(
+          "pauseSeconds",
+          THIS_OR_THAT_LIMITS.pauseSeconds,
+          "Pause between rounds",
+          config.pauseSeconds,
+          "seconds",
+        )}
       </div>
       <label class="check">
         <input
@@ -111,31 +169,82 @@ function startForm(config: ThisOrThatConfig, pool: Contestant[], canStart: strin
         />
         Hide the vote split until each round ends (shows only how many have voted)
       </label>
-      <details class="act-filter" ${selected.size > 0 ? html`open` : ""}>
-        <summary>
-          Only these groups
-          <span class="hint">${selected.size > 0 ? `${selected.size} picked` : "every group"}</span>
-        </summary>
-        <p class="hint">Tick none to use everyone. Ticking one group makes a "civil war" game.</p>
-        <div class="act-grid">
-          ${acts.map(
-            (a) =>
-              html`<label class="check">
-                <input
-                  type="checkbox"
-                  name="actIds"
-                  value="${a.id}"
-                  ${selected.has(a.id) ? html`checked` : ""}
-                />
-                ${a.name} <span class="hint">${a.idols}</span>
-              </label>`,
-          )}
-        </div>
-      </details>
-      <div class="row">
-        <button type="submit" ${canStart ? html`disabled` : ""}>Start This or That</button>
-        ${canStart ? html`<span class="bad">${canStart}</span>` : ""}
+      ${actFilter(
+        actsInPool(pool),
+        config.actIds,
+        'Tick none to use everyone. Ticking one group makes a "civil war" game.',
+      )}
+      ${startButton("Start This or That", canStart)}
+    </form>`;
+}
+
+// What the page needs to count, as options change, how many idols a game
+// could draw from: for each idol in each act, whether they have a still image
+// and whether they have a moving one. Idols are numbers, not ids.
+function countingPool(pictures: Picture[]) {
+  const numbers = new Map<string, number>();
+  const pairs = new Map<string, { idol: number; act: string; image: boolean; gif: boolean }>();
+  for (const { contestant: c, mimeType } of pictures) {
+    if (!numbers.has(c.idolId)) numbers.set(c.idolId, numbers.size);
+    const key = `${c.idolId}:${c.actId}`;
+    const pair = pairs.get(key) ?? {
+      idol: numbers.get(c.idolId)!,
+      act: c.actId,
+      image: false,
+      gif: false,
+    };
+    pair[isMoving(mimeType) ? "gif" : "image"] = true;
+    pairs.set(key, pair);
+  }
+  return [...pairs.values()];
+}
+
+function guessTheIdolForm(
+  config: GuessTheIdolConfig,
+  pictures: Picture[],
+  canStart: string | null,
+): SafeHtml {
+  const option = (value: GuessTheIdolConfig["media"], label: string) =>
+    html`<option value="${value}" ${config.media === value ? html`selected` : ""}>${label}</option>`;
+  return html`<p>
+      A picture zoomed right in, which zooms out twice before the round ends. The first in chat to type who it
+      is wins: 3 points at the first zoom, 2 at the second, 1 once it's all showing.
+    </p>
+    <form method="post" action="${PAGE}/guess-the-idol/start" id="guess-form">
+      <div class="row game-options">
+        <label>
+          Pictures
+          <select name="media">
+            ${option("any", "Images and gifs")} ${option("image", "Images only")}
+            ${option("gif", "Gifs only")}
+          </select>
+        </label>
+        ${numberField("rounds", GUESS_THE_IDOL_LIMITS.rounds, "Rounds", config.rounds)}
+        ${numberField(
+          "roundSeconds",
+          GUESS_THE_IDOL_LIMITS.roundSeconds,
+          "Round time",
+          config.roundSeconds,
+          "seconds, split between the 3 zooms",
+        )}
+        ${numberField(
+          "pauseSeconds",
+          GUESS_THE_IDOL_LIMITS.pauseSeconds,
+          "Pause between rounds",
+          config.pauseSeconds,
+          "seconds",
+        )}
       </div>
+      <label class="check">
+        <input type="checkbox" name="requireAct" value="1" ${config.requireAct ? html`checked` : ""} />
+        Hard mode: guesses must name the group the picture is filed under too, so IZ*ONE Chaewon and LE
+        SSERAFIM Chaewon are different answers
+      </label>
+      ${actFilter(actsInPool(pictures.map((p) => p.contestant)), config.actIds, "Tick none to use everyone.")}
+      <p class="hint" id="guess-pool" data-pool="${JSON.stringify(countingPool(pictures))}">
+        ${picturesIdols(pictures)} idols have a file and can come up.
+      </p>
+      ${startButton("Start Guess the Idol", canStart)}
     </form>`;
 }
 
@@ -150,7 +259,8 @@ function livePanel(): SafeHtml {
       </form>
     </div>
     <p>
-      <span id="live-phase"></span> <span id="live-round"></span> <span id="live-time" class="hint"></span>
+      <span id="live-phase"></span> <span id="live-round"></span> <span id="live-note"></span>
+      <span id="live-time" class="hint"></span>
     </p>
     <ul id="live-sides" class="status"></ul>
     <p class="hint">
@@ -162,24 +272,27 @@ function livePanel(): SafeHtml {
 
 interface RecentGame {
   startedAt: Date;
-  mode: string;
+  title: string;
   status: string;
   rounds: number;
   planned: number;
   result: string;
 }
 
-async function recentGames(): Promise<RecentGame[]> {
-  const rows = await prisma.game.findMany({
+function recentRows() {
+  return prisma.game.findMany({
     orderBy: { startedAt: "desc" },
     take: 10,
     select: {
+      kind: true,
       startedAt: true,
       status: true,
       config: true,
       rounds: {
         orderBy: { number: "asc" },
         select: {
+          outcome: true,
+          data: true,
           idols: {
             where: { isWinner: true },
             select: {
@@ -190,51 +303,88 @@ async function recentGames(): Promise<RecentGame[]> {
               media: { select: { displayName: true } },
             },
           },
+          // Guess the Idol keeps one: the winning guess. This or That's can be
+          // many and aren't needed here.
+          votes: { take: 1, select: { user: { select: { id: true, username: true } } } },
         },
       },
     },
   });
-  return rows.map((row) => {
-    const parsed = thisOrThatConfigSchema.safeParse(row.config);
-    const config = parsed.success ? parsed.data : null;
-    const winners = row.rounds.flatMap((r) => r.idols);
-    const text = (w: (typeof winners)[number], displayName = w.media?.displayName) =>
-      contestantText(
-        {
-          idolId: w.idolId,
-          actId: w.actId,
-          stageName: w.idol.stageName,
-          actName: w.act.name,
-          actKind: w.act.kind,
-        },
-        displayName,
-      );
-    let result = "";
-    if (config?.mode === "elimination") {
-      // The champion is whoever won the last round played.
-      const last = winners.at(-1);
-      result = last ? `Champion: ${text(last)}` : "";
-    } else if (winners.length > 0) {
-      const wins = new Map<string, { name: string; count: number }>();
-      for (const w of winners) {
-        const key = `${w.idolId}:${w.actId}`;
-        const entry = wins.get(key) ?? { name: text(w), count: 0 };
-        // An idol can win with different files. Only a custom name shared by
-        // all of them describes the lot.
-        if (entry.name !== text(w)) entry.name = text(w, null);
-        entry.count++;
-        wins.set(key, entry);
-      }
-      const best = [...wins.values()].sort((a, b) => b.count - a.count)[0]!;
-      result = best.count > 1 ? `Most wins: ${best.name} (${best.count})` : `${winners.length} winners`;
-    }
-    return {
+}
+
+type RecentRow = Awaited<ReturnType<typeof recentRows>>[number];
+
+function thisOrThatResult(row: RecentRow, elimination: boolean): string {
+  const winners = row.rounds.flatMap((r) => r.idols);
+  const text = (w: (typeof winners)[number], displayName = w.media?.displayName) =>
+    contestantText(
+      {
+        idolId: w.idolId,
+        actId: w.actId,
+        stageName: w.idol.stageName,
+        actName: w.act.name,
+        actKind: w.act.kind,
+      },
+      displayName,
+    );
+  if (elimination) {
+    // The champion is whoever won the last round played.
+    const last = winners.at(-1);
+    return last ? `Champion: ${text(last)}` : "";
+  }
+  if (winners.length === 0) return "";
+  const wins = new Map<string, { name: string; count: number }>();
+  for (const w of winners) {
+    const key = `${w.idolId}:${w.actId}`;
+    const entry = wins.get(key) ?? { name: text(w), count: 0 };
+    // An idol can win with different files. Only a custom name shared by
+    // all of them describes the lot.
+    if (entry.name !== text(w)) entry.name = text(w, null);
+    entry.count++;
+    wins.set(key, entry);
+  }
+  const best = [...wins.values()].sort((a, b) => b.count - a.count)[0]!;
+  return best.count > 1 ? `Most wins: ${best.name} (${best.count})` : `${winners.length} winners`;
+}
+
+function guessTheIdolResult(row: RecentRow): string {
+  const table = standings(
+    row.rounds.flatMap((r) => {
+      const data = r.data as unknown as GuessRoundData | null;
+      const winner = r.votes[0]?.user;
+      return r.outcome === "WIN" && data && winner
+        ? [{ key: winner.id, name: winner.username, points: data.points, ms: data.ms }]
+        : [];
+    }),
+  );
+  const champion = table[0];
+  if (!champion) return row.rounds.length > 0 ? "Nobody scored" : "";
+  return `Champion: ${champion.name} (${champion.points} point${champion.points === 1 ? "" : "s"})`;
+}
+
+async function recentGames(): Promise<RecentGame[]> {
+  return (await recentRows()).map((row) => {
+    const shared = {
       startedAt: row.startedAt,
-      mode: config?.mode === "elimination" ? "Elimination" : "Normal",
       status: row.status.charAt(0) + row.status.slice(1).toLowerCase(),
       rounds: row.rounds.length,
+    };
+    if (row.kind === "GUESS_THE_IDOL") {
+      const config = guessTheIdolConfigSchema.safeParse(row.config).data;
+      return {
+        ...shared,
+        title: `Guess the Idol${config?.requireAct ? " (hard)" : ""}`,
+        planned: config?.rounds ?? row.rounds.length,
+        result: guessTheIdolResult(row),
+      };
+    }
+    const config = thisOrThatConfigSchema.safeParse(row.config).data;
+    const elimination = config?.mode === "elimination";
+    return {
+      ...shared,
+      title: `This or That${elimination ? " (elimination)" : ""}`,
       planned: config?.rounds ?? row.rounds.length,
-      result,
+      result: thisOrThatResult(row, elimination),
     };
   });
 }
@@ -245,7 +395,7 @@ function recentSection(recent: RecentGame[]): SafeHtml {
     <thead>
       <tr>
         <th>Started</th>
-        <th>Mode</th>
+        <th>Game</th>
         <th>Rounds</th>
         <th>Ended</th>
         <th>Result</th>
@@ -256,7 +406,7 @@ function recentSection(recent: RecentGame[]): SafeHtml {
         (g) =>
           html`<tr>
             <td>${g.startedAt.toLocaleString()}</td>
-            <td>${g.mode}</td>
+            <td>${g.title}</td>
             <td>${g.rounds}/${g.planned}</td>
             <td>${g.status}</td>
             <td>${g.result}</td>
@@ -268,34 +418,76 @@ function recentSection(recent: RecentGame[]): SafeHtml {
 
 // The form posts strings; the config schema wants numbers, a boolean and a
 // list.
-function readConfig(body: Record<string, unknown>) {
-  const ids = body.actIds;
+function readActIds(ids: unknown): unknown[] {
+  return Array.isArray(ids) ? ids : typeof ids === "string" ? [ids] : [];
+}
+
+function readThisOrThat(body: Record<string, unknown>) {
   return thisOrThatConfigSchema.safeParse({
     mode: body.mode,
     rounds: Number(body.rounds),
     roundSeconds: Number(body.roundSeconds),
     pauseSeconds: Number(body.pauseSeconds),
     hidePercentages: body.hidePercentages === "1",
-    actIds: Array.isArray(ids) ? ids : typeof ids === "string" ? [ids] : [],
+    actIds: readActIds(body.actIds),
+  });
+}
+
+function readGuessTheIdol(body: Record<string, unknown>) {
+  return guessTheIdolConfigSchema.safeParse({
+    media: body.media,
+    rounds: Number(body.rounds),
+    roundSeconds: Number(body.roundSeconds),
+    pauseSeconds: Number(body.pauseSeconds),
+    requireAct: body.requireAct === "1",
+    actIds: readActIds(body.actIds),
+  });
+}
+
+// Starts a game and says on the Games page how that went.
+async function startGame(title: string, start: () => Promise<StartResult>): Promise<string> {
+  try {
+    const result = await start();
+    if (!result.ok) return back({ err: result.error });
+  } catch (err) {
+    logger.error({ err }, `Failed to start ${title}`);
+    return back({ err: "The game couldn't start, see the bot's logs." });
+  }
+  return back({
+    msg:
+      overlayBus.connectedCount() === 0
+        ? `${title} started, but no overlay is open to show it.`
+        : `${title} started.`,
   });
 }
 
 export function registerAdminGameRoutes(app: FastifyInstance): void {
   app.get<{ Querystring: Flash }>(PAGE, { preHandler: requireAdmin }, async (request, reply) => {
     const running = games.isRunning(STREAM_VENUE);
-    const [config, pool, recent] = await Promise.all([lastConfig(), loadContestants(), recentGames()]);
+    const [config, pool, guessConfig, pictures, recent] = await Promise.all([
+      lastThisOrThat(),
+      loadContestants(),
+      lastGuessTheIdol(),
+      loadPictures(),
+      recentGames(),
+    ]);
     const blocker = running
       ? "A game is running."
       : !games.hasAnnouncer(STREAM_VENUE)
         ? "Twitch chat isn't connected."
-        : distinctIdols(pool) < 2
-          ? "Needs at least two idols with an image or clip."
-          : null;
+        : null;
+    const thisOrThatBlocker =
+      blocker ?? (distinctIdols(pool) < 2 ? "Needs at least two idols with an image or clip." : null);
+    const guessBlocker = blocker ?? (pictures.length === 0 ? "Needs an idol with an image or clip." : null);
 
     const body = html`${running ? livePanel() : ""}
       <section>
         <h2>This or That (idols)</h2>
-        ${startForm(config, pool, blocker)}
+        ${thisOrThatForm(config, pool, thisOrThatBlocker)}
+      </section>
+      <section>
+        <h2>Guess the Idol</h2>
+        ${guessTheIdolForm(guessConfig, pictures, guessBlocker)}
       </section>
       <section>
         <h2>Coming soon</h2>
@@ -327,7 +519,7 @@ export function registerAdminGameRoutes(app: FastifyInstance): void {
     `${PAGE}/this-or-that/start`,
     { preHandler: requireAdmin },
     async (request, reply) => {
-      const parsed = readConfig(request.body ?? {});
+      const parsed = readThisOrThat(request.body ?? {});
       if (!parsed.success) {
         const { rounds, roundSeconds, pauseSeconds } = THIS_OR_THAT_LIMITS;
         return reply.redirect(
@@ -336,21 +528,27 @@ export function registerAdminGameRoutes(app: FastifyInstance): void {
           }),
         );
       }
-      try {
-        const result = await games.startThisOrThat(parsed.data, request.admin!.login);
-        if (!result.ok) return reply.redirect(back({ err: result.error }));
-      } catch (err) {
-        logger.error({ err }, "Failed to start This or That");
-        return reply.redirect(back({ err: "The game couldn't start, see the bot's logs." }));
-      }
-      const overlays = overlayBus.connectedCount();
       return reply.redirect(
-        back({
-          msg:
-            overlays === 0
-              ? "This or That started, but no overlay is open to show it."
-              : "This or That started.",
-        }),
+        await startGame("This or That", () => games.startThisOrThat(parsed.data, request.admin!.login)),
+      );
+    },
+  );
+
+  app.post<{ Body: Record<string, unknown> }>(
+    `${PAGE}/guess-the-idol/start`,
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const parsed = readGuessTheIdol(request.body ?? {});
+      if (!parsed.success) {
+        const { rounds, roundSeconds, pauseSeconds } = GUESS_THE_IDOL_LIMITS;
+        return reply.redirect(
+          back({
+            err: `Check the options: ${rounds.min}–${rounds.max} rounds, ${roundSeconds.min}–${roundSeconds.max} seconds a round, ${pauseSeconds.min}–${pauseSeconds.max} seconds between rounds.`,
+          }),
+        );
+      }
+      return reply.redirect(
+        await startGame("Guess the Idol", () => games.startGuessTheIdol(parsed.data, request.admin!.login)),
       );
     },
   );

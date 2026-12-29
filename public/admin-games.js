@@ -14,6 +14,8 @@
     waiting: "Waiting for a bias pull on the overlay to finish",
     intro: "Intro",
     voting: "Voting",
+    guessing: "Guessing",
+    timesup: "Time's up, taking late guesses",
     tiebreak: "Tiebreak",
     result: "Showing the result",
     gameover: "Game over screen",
@@ -38,6 +40,7 @@
       : game.title;
     $("live-phase").textContent = `${PHASES[game.phase] ?? game.phase}.`;
     $("live-round").textContent = game.round > 0 ? `Round ${game.round} of ${game.totalRounds}.` : "";
+    $("live-note").textContent = game.note ?? "";
     const left = game.endsAt ? Math.max(0, Math.ceil((game.endsAt - data.now) / 1000)) : null;
     $("live-time").textContent = left !== null ? `${left}s left` : "";
 
@@ -51,6 +54,29 @@
     );
     $("live-total").textContent = game.sides ? `${game.totalVotes} voted this round.` : "";
   }
+
+  // How many idols Guess the Idol could draw from with the options as they are
+  // on the form.
+  const form = $("guess-form");
+  function countIdols() {
+    const media = form.elements.media.value;
+    const acts = new Set([...form.querySelectorAll('[name="actIds"]:checked')].map((box) => box.value));
+    const pool = JSON.parse($("guess-pool").dataset.pool);
+    const idols = new Set(
+      pool
+        .filter((p) => (media === "any" || p[media]) && (acts.size === 0 || acts.has(p.act)))
+        .map((p) => p.idol),
+    ).size;
+    const rounds = Number(form.elements.rounds.value);
+    $("guess-pool").textContent =
+      idols === 0
+        ? "No idol has a file that fits these options."
+        : `${idols} idol${idols === 1 ? "" : "s"} can come up with these options${
+            rounds > idols ? `, so with ${rounds} rounds some will repeat` : ""
+          }.`;
+  }
+  form.addEventListener("input", countIdols);
+  countIdols();
 
   async function poll() {
     try {

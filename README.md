@@ -167,7 +167,7 @@ Not built yet, on purpose:
 ```
 src/
   core/            platform-agnostic logic: shared commands, user tracking, points, watchtime accrual, account linking, reaction-role and auto-role storage
-  core/games/      chat games: the game manager, vote counting, and each game (This or That so far)
+  core/games/      chat games: the game manager, vote counting, and each game (This or That, Guess the Idol)
   discord/reactionRoles/  reaction-role setup panel, publishing, and reaction handling
   discord/autoRole.ts     assigns the auto role once a new member is past screening and onboarding
   core/ai/         persona, prompt assembly, Ollama provider, rate limits, conversation buffer
@@ -489,8 +489,8 @@ of either of these.
 
 **Sounds.** All the sounds are synthesized in the browser, so there's nothing
 to download. To use your own instead, put `drumroll.mp3`, `flash.mp3` (the
-rarity flash, the same file for every rarity) and/or `celebrate.mp3` in
-`media/sounds/` and reload the OBS source. The drum roll is cut off at the
+rarity flash, the same file for every rarity), `celebrate.mp3` and/or `sad.mp3`
+(nobody guessed the idol) in `media/sounds/` and reload the OBS source. The drum roll is cut off at the
 reveal, so a file of about 3.5 seconds fits best.
 
 **Gifs.** Put files in `media/gifs/<actSlug>/<idolSlug>/`, using the slugs
@@ -577,9 +577,9 @@ redirect URI too.
 
 Chat games run on the stream overlay and are started from the admin portal's
 **Games** page. They need the overlay and portal from the previous section,
-and Twitch chat connected. Only one game runs at a time. The first is
-**This or That (idols)**; This or That with songs, Guess the lyric and Guess
-the idol are planned.
+and Twitch chat connected. Only one game runs at a time. There are two,
+**This or That (idols)** and **Guess the Idol**; This or That with songs and
+Guess the lyric are planned.
 
 **This or That.** Two random idols appear side by side, each with a random
 image or clip of theirs, and chat votes by typing `1` or `2`. Each viewer's
@@ -625,6 +625,41 @@ two acts never faces themselves. Images aren't fetched from the internet: there
 is no source that reliably finds the right person, and a wrong or unsuitable
 picture would go straight onto the stream.
 
+**Guess the Idol.** One random picture of an idol, zoomed right in on a random
+spot. It zooms out twice, each zoom getting an equal share of the round's time,
+until the whole picture shows. The first in chat to name the idol wins the
+round, and the picture is revealed with "Guessed by <name>!", confetti and the
+fanfare. If nobody does, it's "Nobody got it..." and a sad trombone, and the
+idol is still named.
+
+- **What's a guess**: a message that is only the idol's name. Their stage name,
+  Korean name and aliases all count, and case, accents, spaces and punctuation
+  don't matter, but typos aren't forgiven. Naming a group of theirs with it is
+  fine. Viewers can guess as often as they like. Wrong guesses are ordinary
+  chat; right ones aren't passed on to commands or AI chat.
+- **Hard mode**: the guess must also name the act the picture is filed under
+  (its folder in `media/gifs/`), before or after the idol. IZ*ONE Chaewon and
+  LE SSERAFIM Chaewon are different answers, so file each picture under the
+  right act. A picture under a solo act takes the name alone.
+- **Points**: 3 for a win at the first zoom, 2 at the second, 1 once the whole
+  picture shows. Ties go to whoever took less time over their wins in all.
+- **Stream delay**: viewers see the stream a few seconds late, so guesses are
+  still taken for 3 seconds after "Time's up!". The streamer can play too, and
+  sees the picture before chat does. The portal's live panel doesn't show the
+  answer until the round is over.
+
+At the end, third, second and first place are revealed in turn, first as the
+champion, followed by the rest of the top ten. Only viewers who won a round are
+listed.
+
+The start form sets images, gifs or both (video clips count as gifs, WebP files
+as images), the number of rounds (1–50), the time for each round (6–180
+seconds, 30 by default), the pause on each answer (3–30 seconds, 6 by default),
+hard mode and **Only these groups**. It shows how many idols fit the options.
+Every idol is equally likely however many files they have, and nobody repeats
+until everyone has come up. A file's custom display name is ignored here: the
+answer is always the idol's real name.
+
 **While a game is on**, bias pulls wait instead of being drawn over it: the
 redeemer is told `... it'll be revealed after the game!`, and the pulls play
 in order once the game ends. A game starts only after any pull already on the
@@ -635,10 +670,10 @@ for a few seconds and tells chat. If the bot restarts mid-game, the overlay
 clears and the game is recorded as aborted. Reloading the OBS source mid-game
 is fine: it redraws the current screen.
 
-**Records.** Every game, round, the two idols in it with their votes, and each
-viewer's vote are saved (`Game`, `GameRound`, `GameRoundIdol`, `GameVote`),
+**Records.** Every game and round, the idols in it and each vote, or the winning
+guess and its points in Guess the Idol, are saved (`Game`, `GameRound`, `GameRoundIdol`, `GameVote`),
 ready for win rates or leaderboards later. The Games page lists the last 10
-games. Voting doesn't earn points yet.
+games. Playing doesn't earn bot points yet.
 
 **Adding a game.** A game is a session class (see
 `src/core/games/thisOrThat/session.ts`) that the manager in

@@ -205,6 +205,7 @@ export class ThisOrThatSession implements GameSession {
         ? this.entries.map((e, i) => ({ label: entryText(e), votes: counts[i] ?? 0 }))
         : null,
       totalVotes: this.box?.total ?? 0,
+      note: null,
       startedByLogin: this.deps.startedByLogin,
     };
   }

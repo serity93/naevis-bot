@@ -37,6 +37,8 @@ export interface GameStatusView {
   endsAt: number | null;
   sides: { label: string; votes: number }[] | null;
   totalVotes: number;
+  // Anything else worth a line, e.g. which zoom a guessing round is on.
+  note: string | null;
   startedByLogin: string;
 }
 

@@ -1,6 +1,10 @@
+import type { GameKind } from "@prisma/client";
 import { logger } from "../../logger.js";
 import { overlayBus } from "../overlay/bus.js";
 import { setSetting } from "../settings/settingsService.js";
+import type { GuessTheIdolConfig } from "./guessTheIdol/config.js";
+import { loadPictures } from "./guessTheIdol/pool.js";
+import { GuessTheIdolSession } from "./guessTheIdol/session.js";
 import { abortInterruptedGames, createGameRecord, finishGameRecord } from "./records.js";
 import { sleep } from "./timing.js";
 import type { ThisOrThatConfig } from "./thisOrThat/config.js";
@@ -22,6 +26,19 @@ interface Running {
   controller: AbortController;
   startedByLogin: string;
   done: Promise<void>;
+}
+
+// A game that has passed its checks and can be recorded and played.
+interface PreparedGame {
+  kind: GameKind;
+  config: unknown;
+  create(deps: {
+    gameId: string;
+    announcer: GameAnnouncer;
+    screen: GameScreen;
+    signal: AbortSignal;
+    startedByLogin: string;
+  }): GameSession;
 }
 
 export type StartResult = { ok: true; gameId: string } | { ok: false; error: string };
@@ -58,11 +75,46 @@ class GameManager {
     if (count > 0) logger.warn({ count }, "Marked games cut off by a restart as aborted");
   }
 
-  async startThisOrThat(config: ThisOrThatConfig, startedByLogin: string): Promise<StartResult> {
+  startThisOrThat(config: ThisOrThatConfig, startedByLogin: string): Promise<StartResult> {
+    return this.start(startedByLogin, async () => {
+      const pool = await loadContestants(config.actIds);
+      if (distinctIdols(pool) < 2) {
+        return config.actIds.length > 0
+          ? "Those groups have fewer than two idols with an image or clip."
+          : "Fewer than two idols have an image or clip yet.";
+      }
+      await setSetting("games.thisOrThat.lastConfig", config);
+      return {
+        kind: "THIS_OR_THAT_IDOL",
+        config,
+        create: (deps) => new ThisOrThatSession({ ...deps, config, pool }),
+      };
+    });
+  }
+
+  startGuessTheIdol(config: GuessTheIdolConfig, startedByLogin: string): Promise<StartResult> {
+    return this.start(startedByLogin, async () => {
+      const pictures = await loadPictures(config);
+      if (pictures.length === 0) return "No idol has a file that fits those options.";
+      await setSetting("games.guessTheIdol.lastConfig", config);
+      return {
+        kind: "GUESS_THE_IDOL",
+        config,
+        create: (deps) => new GuessTheIdolSession({ ...deps, config, pictures }),
+      };
+    });
+  }
+
+  // Starts a game on stream. prepare checks it can be played, giving either
+  // the reason it can't or what's needed to play it.
+  private async start(
+    startedByLogin: string,
+    prepare: () => Promise<PreparedGame | string>,
+  ): Promise<StartResult> {
     const venue = STREAM_VENUE;
     if (this.running.has(venue)) return { ok: false, error: "A game is already running." };
     const announcer = this.announcers.get(venue);
-    if (!announcer) return { ok: false, error: "Twitch chat isn't connected, so nobody could vote." };
+    if (!announcer) return { ok: false, error: "Twitch chat isn't connected, so nobody could play." };
 
     // Claimed before the first await, so two quick presses can't both start.
     const controller = new AbortController();
@@ -70,28 +122,14 @@ class GameManager {
     this.running.set(venue, entry);
 
     try {
-      const pool = await loadContestants(config.actIds);
-      if (distinctIdols(pool) < 2) {
+      const game = await prepare();
+      if (typeof game === "string") {
         this.running.delete(venue);
-        return {
-          ok: false,
-          error:
-            config.actIds.length > 0
-              ? "Those groups have fewer than two idols with an image or clip."
-              : "Fewer than two idols have an image or clip yet.",
-        };
+        return { ok: false, error: game };
       }
-      await setSetting("games.thisOrThat.lastConfig", config);
-      const gameId = await createGameRecord({
-        kind: "THIS_OR_THAT_IDOL",
-        venue,
-        config,
-        startedByLogin,
-      });
-      entry.session = new ThisOrThatSession({
+      const gameId = await createGameRecord({ kind: game.kind, venue, config: game.config, startedByLogin });
+      entry.session = game.create({
         gameId,
-        config,
-        pool,
         announcer,
         screen: overlayScreen,
         signal: controller.signal,

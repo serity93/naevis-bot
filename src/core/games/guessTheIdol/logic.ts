@@ -1,15 +1,25 @@
 import { stripInvisible } from "../chatText.js";
-import type { GuessMediaFilter } from "./config.js";
+import type { GuessMediaFilter, GuessTheIdolConfig } from "./config.js";
 
 // --- Zooms ------------------------------------------------------------------
 
 // Each round shows its picture three times: closest in, half way out, whole.
-// A win is worth more the less of the picture was showing.
+// A right answer is worth more the less of the picture was showing. When
+// everyone can score, the first to get it earns one more than the rest. Points
+// go by zoom rather than by place, so copying a name off the screen after the
+// picture has zoomed out never pays like working it out did.
 export const ZOOMS = [
-  { scale: 4, points: 3 },
-  { scale: 2, points: 2 },
-  { scale: 1, points: 1 },
+  { scale: 4, first: 3, everyone: { first: 5, rest: 4 } },
+  { scale: 2, first: 2, everyone: { first: 3, rest: 2 } },
+  { scale: 1, first: 1, everyone: { first: 2, rest: 1 } },
 ] as const;
+
+// What a right answer is worth at a zoom. isFirst: nobody has got it yet.
+export function pointsAt(zoom: number, scoring: GuessTheIdolConfig["scoring"], isFirst: boolean): number {
+  const { first, everyone } = ZOOMS[zoom]!;
+  if (scoring === "first") return first;
+  return isFirst ? everyone.first : everyone.rest;
+}
 
 // The point the zooms close in on, as fractions of the picture's width and
 // height.
@@ -89,13 +99,13 @@ export function acceptedGuesses(names: AnswerNames, requireAct: boolean): Set<st
 
 // --- Scores ------------------------------------------------------------------
 
-// One round someone won.
+// One right answer that scored.
 export interface Win {
   // Who, as something unique to them.
   key: string;
   name: string;
   points: number;
-  // How long into the round they got it.
+  // How long into the round it came.
   ms: number;
 }
 
@@ -108,8 +118,8 @@ export interface Standing {
   ms: number;
 }
 
-// Everyone who won a round, best first. Level on points, whoever took less
-// time over their wins in all is ahead.
+// Everyone who scored, best first. Level on points, whoever took less time over
+// their right answers in all is ahead.
 export function standings(wins: readonly Win[]): Standing[] {
   const byKey = new Map<string, Omit<Standing, "place">>();
   for (const w of wins) {

@@ -15,7 +15,7 @@
     intro: "Intro",
     voting: "Voting",
     guessing: "Guessing",
-    timesup: "Time's up, taking late guesses",
+    timesup: "Time's up, late answers still count",
     tiebreak: "Tiebreak",
     result: "Showing the result",
     gameover: "Game over screen",

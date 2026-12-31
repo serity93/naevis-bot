@@ -16,7 +16,14 @@ export interface ThisOrThatCard {
   streak: number;
 }
 
-export type ThisOrThatPhase = "intro" | "voting" | "tiebreak" | "result" | "gameover" | "stopped";
+export type ThisOrThatPhase =
+  | "intro"
+  | "voting"
+  | "timesup" // the clock has run out, but late votes still count
+  | "tiebreak"
+  | "result"
+  | "gameover"
+  | "stopped";
 
 export interface ThisOrThatOverlayState {
   kind: "thisOrThat";
@@ -72,8 +79,8 @@ export interface GuessTheIdolOverlayState {
   endsAt: number;
   phaseMs: number;
   serverNow: number;
-  // Which zoom is showing, from 0, how many there are, and what a win at this
-  // one is worth.
+  // Which zoom is showing, from 0, how many there are, and what the next right
+  // answer is worth.
   zoom: number;
   zooms: number;
   points: number;
@@ -82,8 +89,15 @@ export interface GuessTheIdolOverlayState {
   picture: { url: string; mimeType: string; scale: number; focus: { x: number; y: number } } | null;
   // Both null until the result. A null winner then means nobody got it.
   answer: { act: string; name: string } | null;
+  // When everyone can score, the winner is whoever got it first.
   winner: { name: string; points: number } | null;
-  // Game over: who won rounds, best first, and how many didn't fit.
+  // Whether everyone who gets it scores, rather than only the first.
+  everyone: boolean;
+  // Then, during a round: how many have got it, and as many of them as there's
+  // room for: the first to get it, then the newest first. A snapshot goes out
+  // for each new name, with nothing else changed.
+  guessed: { count: number; players: { name: string; points: number }[] } | null;
+  // Game over: who scored, best first, and how many didn't fit.
   leaderboard: {
     top: { place: number; name: string; points: number; wins: number }[];
     more: number;

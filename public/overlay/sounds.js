@@ -204,6 +204,13 @@ window.Sounds = (() => {
     air.start(t, 0, 0.6);
   }
 
+  // Another name in the box of who's got it: a small bright ding.
+  function synthGotIt(c) {
+    const t = c.currentTime + 0.01;
+    tone(c, 1318.5, t, 0.3, 0.12, "sine"); // E6
+    tone(c, 1760, t + 0.06, 0.35, 0.1, "sine"); // A6
+  }
+
   // Nobody got it: a muted trombone sighing down four notes, the last one
   // long and wobbling.
   function synthSad(c) {
@@ -274,6 +281,10 @@ window.Sounds = (() => {
     zoom() {
       const c = audio();
       if (c) synthZoom(c);
+    },
+    gotIt() {
+      const c = audio();
+      if (c) synthGotIt(c);
     },
     sad() {
       if (files.sad) return playFile(files.sad);

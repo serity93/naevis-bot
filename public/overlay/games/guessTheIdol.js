@@ -1,6 +1,8 @@
 // Guess the Idol on the overlay: one picture, zoomed right in, that zooms out
 // in steps while a countdown runs. The first right guess in chat reveals it
-// all with who got it, and the game ends on a leaderboard.
+// all with who got it, and the game ends on a leaderboard. When everyone can
+// score, the round runs its full time instead, and a box beside the picture
+// lists who's got it as they do.
 //
 // Drawn from snapshots like This or That (see there), whose title, banner and
 // whole-screen styles it shares. The bot never sends the answer before the
@@ -11,6 +13,8 @@ Games.register("guessTheIdol", (root) => {
 
   // The most room a picture gets. It fills this as far as its shape allows.
   const PICTURE = { width: 1240, height: 540 };
+  // With the box of who's got it beside it.
+  const PICTURE_BESIDE_BOX = { width: 1000, height: 540 };
   // When each place is revealed on the leaderboard, after "Game over!".
   const PODIUM_AT = { 3: 1400, 2: 2700, 1: 4300 };
 
@@ -34,7 +38,13 @@ Games.register("guessTheIdol", (root) => {
   const arena = el("div", "gti-arena");
   const frameBox = el("div", "gti-frame");
   const answer = el("div", "gti-answer");
-  arena.append(frameBox, answer);
+  const guessed = el("div", "gti-guessed hidden");
+  const guessedCount = el("span", "gti-guessed-count");
+  const guessedTitle = el("div", "gti-guessed-title", "Got it! ");
+  guessedTitle.append(guessedCount);
+  const guessedList = el("div", "gti-guessed-list");
+  guessed.append(guessedTitle, guessedList);
+  arena.append(frameBox, answer, guessed);
 
   const center = el("div", "tot-center");
   wrap.append(header, banner, arena, center);
@@ -42,6 +52,8 @@ Games.register("guessTheIdol", (root) => {
 
   let last = null; // the previous snapshot
   let shown = null; // { round, node } of the picture on screen
+  let listed = new Set(); // names in the box
+  let lastDing = 0;
   let frame = 0; // the countdown's animation frame
   let timeouts = [];
 
@@ -74,7 +86,8 @@ Games.register("guessTheIdol", (root) => {
       zoomTo(node, scale, focus);
       whenSized(node, (width, height) => {
         if (shown?.node !== node) return;
-        const fit = Math.min(PICTURE.width / width, PICTURE.height / height);
+        const room = state.everyone ? PICTURE_BESIDE_BOX : PICTURE;
+        const fit = Math.min(room.width / width, room.height / height);
         frameBox.style.width = `${Math.round(width * fit)}px`;
         frameBox.style.height = `${Math.round(height * fit)}px`;
         frameBox.classList.remove("loading");
@@ -112,6 +125,38 @@ Games.register("guessTheIdol", (root) => {
     arena.classList.add("hidden");
   }
 
+  // --- Who's got it ---------------------------------------------------------
+
+  // The box of names, when everyone can score: the first to get it stays at
+  // the top, and the newest go in under them.
+  function showGuessed(state, live) {
+    guessed.classList.toggle("hidden", !state.guessed);
+    if (!state.guessed) return;
+    const { count, players } = state.guessed;
+    guessedCount.textContent = String(count);
+    const before = listed;
+    listed = new Set(players.map((p) => p.name));
+    const isNew = (p) => live && !before.has(p.name);
+
+    const rows = players.map((p, i) => {
+      const row = el("div", `gti-guessed-row${i === 0 ? " first" : ""}${isNew(p) ? " new" : ""}`);
+      const name = el("span", "gti-guessed-name", p.name);
+      row.append(name, el("span", "gti-guessed-points", `+${p.points}`));
+      return row;
+    });
+    if (count > players.length) rows.push(el("div", "gti-guessed-more", `+${count - players.length} more`));
+    if (count === 0)
+      rows.push(el("div", "gti-guessed-more", state.phase === "result" ? "Nobody" : "Nobody yet"));
+    guessedList.replaceChildren(...rows);
+    guessedList.querySelectorAll(".gti-guessed-name").forEach(fitText);
+
+    // One ding for a burst of names, not one each.
+    if (players.some(isNew) && Date.now() - lastDing > 250) {
+      lastDing = Date.now();
+      Sounds.gotIt();
+    }
+  }
+
   // --- The banner and countdown -------------------------------------------
 
   function setBanner(text, sub) {
@@ -122,6 +167,16 @@ Games.register("guessTheIdol", (root) => {
 
   function points(n) {
     return `${n} point${n === 1 ? "" : "s"}`;
+  }
+
+  function guessNow(state) {
+    return `Guess now for ${points(state.points)}`;
+  }
+
+  function resultLine({ winner, everyone, guessed: box }) {
+    if (!winner) return "No points this round";
+    if (!everyone) return `+${points(winner.points)} for ${winner.name}`;
+    return `${box.count} ${box.count === 1 ? "person" : "people"} got it`;
   }
 
   // Drains the bar to the phase's end. With ticks, the last three seconds
@@ -167,7 +222,11 @@ Games.register("guessTheIdol", (root) => {
     const verdict = el(
       "div",
       `gti-verdict ${won ? "won" : "nobody"}`,
-      won ? `Guessed by ${state.winner.name}!` : "Nobody got it...",
+      !won
+        ? "Nobody got it..."
+        : state.everyone
+          ? `${state.winner.name} got it first!`
+          : `Guessed by ${state.winner.name}!`,
     );
     answer.replaceChildren(actLine, nameLine, verdict);
     [actLine, nameLine, verdict].forEach(fitText);
@@ -218,7 +277,9 @@ Games.register("guessTheIdol", (root) => {
         "tot-intro-how",
         `${state.totalRounds} round${state.totalRounds === 1 ? "" : "s"} · type the ${
           state.requireAct ? "group and idol" : "idol's name"
-        } in chat · first right answer wins`,
+        } in chat · ${
+          state.everyone ? "everyone who gets it scores, look for your name!" : "first right answer wins"
+        }`,
       ),
     );
     showCenter(box);
@@ -226,7 +287,7 @@ Games.register("guessTheIdol", (root) => {
 
   const MEDALS = { 1: "👑", 2: "🥈", 3: "🥉" };
 
-  function podiumStep(entry) {
+  function podiumStep(entry, everyone) {
     const step = el("div", `gti-step place-${entry.place}`);
     const name = el("div", "gti-step-name", entry.name);
     const card = el("div", "gti-step-card");
@@ -234,7 +295,13 @@ Games.register("guessTheIdol", (root) => {
     card.append(
       name,
       el("div", "gti-step-points", points(entry.points)),
-      el("div", "gti-step-wins", `${entry.wins} round${entry.wins === 1 ? "" : "s"} won`),
+      el(
+        "div",
+        "gti-step-wins",
+        everyone
+          ? `${entry.wins} right answer${entry.wins === 1 ? "" : "s"}`
+          : `${entry.wins} round${entry.wins === 1 ? "" : "s"} won`,
+      ),
     );
     step.append(
       el("div", "gti-step-medal", MEDALS[entry.place]),
@@ -267,7 +334,7 @@ Games.register("guessTheIdol", (root) => {
     for (const place of [2, 1, 3]) {
       const entry = top[place - 1];
       if (!entry) continue;
-      const { step, name } = podiumStep(entry);
+      const { step, name } = podiumStep(entry, state.everyone);
       steps.set(place, step);
       podium.append(step);
       later(() => fitText(name), 0);
@@ -322,8 +389,14 @@ Games.register("guessTheIdol", (root) => {
     subtitle.textContent = state.subtitle ?? "";
     subtitle.classList.toggle("hidden", !state.subtitle);
     preload(state.preload);
-    if (!changed) return;
+    if (!changed) {
+      // Someone else has got it.
+      showGuessed(state, live);
+      if (state.phase === "guessing") bannerSub.textContent = guessNow(state);
+      return;
+    }
     cancelTimers();
+    if (prev?.round !== state.round) listed = new Set();
 
     switch (state.phase) {
       case "intro":
@@ -340,8 +413,9 @@ Games.register("guessTheIdol", (root) => {
         setMarks(state.zooms);
         setBanner(
           `Round ${state.round} of ${state.totalRounds} · ${state.requireAct ? "Name the group and idol!" : "Who is this?"}`,
-          `Guess now for ${points(state.points)}`,
+          guessNow(state),
         );
+        showGuessed(state, live);
         countdown(state, { ticks: true });
         if (live) {
           if (state.zoom === 0) Sounds.roundStart();
@@ -356,6 +430,7 @@ Games.register("guessTheIdol", (root) => {
         clearAnswer();
         showPicture(state, live);
         setBanner(`Round ${state.round} of ${state.totalRounds} · Time's up!`, "Last guesses coming in...");
+        showGuessed(state, live);
         timer.classList.add("hidden");
         break;
 
@@ -364,10 +439,8 @@ Games.register("guessTheIdol", (root) => {
         arena.classList.remove("hidden");
         showPicture(state, live);
         const final = state.round >= state.totalRounds;
-        setBanner(
-          `Round ${state.round} of ${state.totalRounds}`,
-          state.winner ? `+${points(state.winner.points)} for ${state.winner.name}` : "No points this round",
-        );
+        setBanner(`Round ${state.round} of ${state.totalRounds}`, resultLine(state));
+        showGuessed(state, live);
         showAnswer(state, live);
         countdown(state, {
           ticks: false,

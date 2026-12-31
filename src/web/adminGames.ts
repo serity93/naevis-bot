@@ -15,7 +15,7 @@ import {
   guessTheIdolConfigSchema,
   type GuessTheIdolConfig,
 } from "../core/games/guessTheIdol/config.js";
-import { isMoving, standings } from "../core/games/guessTheIdol/logic.js";
+import { isMoving, standings, type Standing } from "../core/games/guessTheIdol/logic.js";
 import { loadPictures, picturesIdols, type Picture } from "../core/games/guessTheIdol/pool.js";
 import type { GuessRoundData } from "../core/games/guessTheIdol/store.js";
 import { roundsWithoutRepeats } from "../core/games/thisOrThat/logic.js";
@@ -123,8 +123,9 @@ function startButton(label: string, blocker: string | null): SafeHtml {
 function thisOrThatForm(config: ThisOrThatConfig, pool: Contestant[], canStart: string | null): SafeHtml {
   const idols = distinctIdols(pool);
   return html`<p>
-      Two idols side by side; chat types <strong>1</strong> or <strong>2</strong> to vote. In
-      <strong>elimination</strong> the winner stays on and the loser is replaced, until one champion is left.
+      Two idols side by side; chat types <strong>1</strong> or <strong>2</strong> to vote, and can change its
+      vote until the round ends. In <strong>elimination</strong> the winner stays on and the loser is
+      replaced, until one champion is left.
     </p>
     <p class="hint">
       ${idols} idol${idols === 1 ? "" : "s"} have an image or clip and can play: enough for
@@ -204,19 +205,37 @@ function guessTheIdolForm(
   pictures: Picture[],
   canStart: string | null,
 ): SafeHtml {
-  const option = (value: GuessTheIdolConfig["media"], label: string) =>
-    html`<option value="${value}" ${config.media === value ? html`selected` : ""}>${label}</option>`;
+  const option = (value: string, label: string, current: string) =>
+    html`<option value="${value}" ${current === value ? html`selected` : ""}>${label}</option>`;
   return html`<p>
-      A picture zoomed right in, which zooms out twice before the round ends. The first in chat to type who it
-      is wins: 3 points at the first zoom, 2 at the second, 1 once it's all showing.
+      A picture zoomed right in, which zooms out twice before the round ends. Chat types who it is, and the
+      sooner the better.
     </p>
+    <ul class="hint">
+      <li>
+        <strong>First right answer:</strong> wins and ends the round. 3 points at the first zoom, 2 at the
+        second, 1 once it's all showing.
+      </li>
+      <li>
+        <strong>Everyone who gets it:</strong> the round runs its full time, and names go up on the overlay as
+        people get it. 5 points for the first and 4 for the rest at the first zoom, then 3 and 2, then 2 and
+        1.
+      </li>
+    </ul>
     <form method="post" action="${PAGE}/guess-the-idol/start" id="guess-form">
       <div class="row game-options">
         <label>
+          Who scores
+          <select name="scoring">
+            ${option("first", "First right answer", config.scoring)}
+            ${option("everyone", "Everyone who gets it", config.scoring)}
+          </select>
+        </label>
+        <label>
           Pictures
           <select name="media">
-            ${option("any", "Images and gifs")} ${option("image", "Images only")}
-            ${option("gif", "Gifs only")}
+            ${option("any", "Images and gifs", config.media)} ${option("image", "Images only", config.media)}
+            ${option("gif", "Gifs only", config.media)}
           </select>
         </label>
         ${numberField("rounds", GUESS_THE_IDOL_LIMITS.rounds, "Rounds", config.rounds)}
@@ -303,9 +322,8 @@ function recentRows() {
               media: { select: { displayName: true } },
             },
           },
-          // Guess the Idol keeps one: the winning guess. This or That's can be
-          // many and aren't needed here.
-          votes: { take: 1, select: { user: { select: { id: true, username: true } } } },
+          // Only for guessScores(). This or That's can be many.
+          votes: { take: 1, select: { userId: true } },
         },
       },
     },
@@ -347,23 +365,33 @@ function thisOrThatResult(row: RecentRow, elimination: boolean): string {
   return best.count > 1 ? `Most wins: ${best.name} (${best.count})` : `${winners.length} winners`;
 }
 
-function guessTheIdolResult(row: RecentRow): string {
-  const table = standings(
-    row.rounds.flatMap((r) => {
-      const data = r.data as unknown as GuessRoundData | null;
-      const winner = r.votes[0]?.user;
-      return r.outcome === "WIN" && data && winner
-        ? [{ key: winner.id, name: winner.username, points: data.points, ms: data.ms }]
-        : [];
-    }),
-  );
-  const champion = table[0];
-  if (!champion) return row.rounds.length > 0 ? "Nobody scored" : "";
-  return `Champion: ${champion.name} (${champion.points} point${champion.points === 1 ? "" : "s"})`;
+// Who scored in a round of Guess the Idol. The game's first version kept one
+// winner's points and time, with who they were only in their vote.
+function guessScores(round: RecentRow["rounds"][number]): GuessRoundData["scores"] {
+  const data = round.data as unknown as GuessRoundData | { points: number; ms: number } | null;
+  if (!data) return [];
+  if ("scores" in data) return data.scores;
+  return round.votes.map((v) => ({ userId: v.userId, points: data.points, ms: data.ms }));
+}
+
+// Who came top of a game of Guess the Idol.
+function guessTheIdolChampion(row: RecentRow): Standing | undefined {
+  const scores = row.rounds.flatMap(guessScores);
+  return standings(scores.map(({ userId, points, ms }) => ({ key: userId, name: "", points, ms })))[0];
 }
 
 async function recentGames(): Promise<RecentGame[]> {
-  return (await recentRows()).map((row) => {
+  const rows = await recentRows();
+  const champions = new Map(
+    rows.filter((r) => r.kind === "GUESS_THE_IDOL").map((r) => [r, guessTheIdolChampion(r)]),
+  );
+  const users = await prisma.user.findMany({
+    where: { id: { in: [...champions.values()].flatMap((c) => (c ? [c.key] : [])) } },
+    select: { id: true, username: true },
+  });
+  const names = new Map(users.map((u) => [u.id, u.username]));
+
+  return rows.map((row) => {
     const shared = {
       startedAt: row.startedAt,
       status: row.status.charAt(0) + row.status.slice(1).toLowerCase(),
@@ -371,11 +399,19 @@ async function recentGames(): Promise<RecentGame[]> {
     };
     if (row.kind === "GUESS_THE_IDOL") {
       const config = guessTheIdolConfigSchema.safeParse(row.config).data;
+      const modes = [config?.scoring === "everyone" && "everyone", config?.requireAct && "hard"].filter(
+        Boolean,
+      );
+      const champion = champions.get(row);
       return {
         ...shared,
-        title: `Guess the Idol${config?.requireAct ? " (hard)" : ""}`,
+        title: `Guess the Idol${modes.length > 0 ? ` (${modes.join(", ")})` : ""}`,
         planned: config?.rounds ?? row.rounds.length,
-        result: guessTheIdolResult(row),
+        result: champion
+          ? `Champion: ${names.get(champion.key) ?? "someone"} (${champion.points} point${champion.points === 1 ? "" : "s"})`
+          : row.rounds.length > 0
+            ? "Nobody scored"
+            : "",
       };
     }
     const config = thisOrThatConfigSchema.safeParse(row.config).data;
@@ -436,6 +472,7 @@ function readThisOrThat(body: Record<string, unknown>) {
 function readGuessTheIdol(body: Record<string, unknown>) {
   return guessTheIdolConfigSchema.safeParse({
     media: body.media,
+    scoring: body.scoring,
     rounds: Number(body.rounds),
     roundSeconds: Number(body.roundSeconds),
     pauseSeconds: Number(body.pauseSeconds),

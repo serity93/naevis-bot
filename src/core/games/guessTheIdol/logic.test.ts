@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acceptedGuesses, guessKey, matchesMedia, pickFocus, standings, type AnswerNames } from "./logic.js";
+import { guessTheIdolConfigSchema } from "./config.js";
+import {
+  acceptedGuesses,
+  guessKey,
+  matchesMedia,
+  pickFocus,
+  pointsAt,
+  standings,
+  type AnswerNames,
+} from "./logic.js";
 
 const chaewon = ["Chaewon", "채원", "김채원", "Kim Chaewon"];
 const izone = ["IZ*ONE", "아이즈원", "IZONE"];
@@ -68,6 +77,19 @@ test("the closest zoom never runs off the picture", () => {
     const { x, y } = pickFocus(extreme);
     for (const v of [x, y]) assert.ok(v >= 0.125 && v <= 0.875);
   }
+});
+
+test("points go by zoom, with one more for the first when everyone can score", () => {
+  const table = (scoring: "first" | "everyone", isFirst: boolean) =>
+    [0, 1, 2].map((zoom) => pointsAt(zoom, scoring, isFirst));
+  assert.deepEqual(table("first", true), [3, 2, 1]);
+  assert.deepEqual(table("everyone", true), [5, 3, 2]);
+  assert.deepEqual(table("everyone", false), [4, 2, 1]);
+});
+
+test("settings saved before there was a scoring choice still load", () => {
+  const old = { rounds: 5, roundSeconds: 30, pauseSeconds: 6, media: "any", requireAct: true, actIds: [] };
+  assert.equal(guessTheIdolConfigSchema.parse(old).scoring, "first");
 });
 
 test("standings go by points, then by time taken", () => {

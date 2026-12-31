@@ -13,10 +13,10 @@ import {
   type StopReason,
 } from "../types.js";
 import type { GuessTheIdolConfig } from "./config.js";
-import { guessKey, pickFocus, standings, ZOOMS, type Focus, type Win } from "./logic.js";
+import { guessKey, pickFocus, pointsAt, standings, ZOOMS, type Focus, type Win } from "./logic.js";
 import { guessTheIdolMessages as say } from "./messages.js";
 import { guessesFor, PicturePicker, pictureStillThere, type Picture } from "./pool.js";
-import { saveGuessRound, type GuessRoundRecord } from "./store.js";
+import { saveGuessRound, type GuessRoundRecord, type RightGuess } from "./store.js";
 
 // How long the parts of a game that aren't configurable last.
 export const GUESS_THE_IDOL_TIMING = {
@@ -32,6 +32,8 @@ export const GUESS_THE_IDOL_TITLE = "Guess the Idol";
 
 // How many the leaderboard on screen has room for.
 const LEADERBOARD_SHOWN = 10;
+// And the box of who's got it, when everyone can score.
+const GUESSED_SHOWN = 10;
 
 export interface GuessTheIdolDeps {
   gameId: string;
@@ -56,13 +58,19 @@ interface Round {
   startedAt: number;
   zoom: number; // index into ZOOMS
   open: boolean;
-  win: (Win & { participant: Participant; guess: string; at: Date }) | null;
-  // Aborted by the winning guess, to cut the round short.
+  // Everyone who's scored, first to get it first. At most one of them unless
+  // everyone can score.
+  right: (Win & RightGuess)[];
+  // Aborted by a winning guess that ends the round early.
   won: AbortController;
 }
 
 // One game of Guess the Idol, from the intro to the leaderboard. A guess is a
 // chat message that is exactly the answer; anything else is ordinary chat.
+//
+// When everyone can score, a right guess doesn't end the round. The player's
+// name goes up on the overlay straight away, which is the only sign they got
+// it: chat hears nothing until the round is over.
 export class GuessTheIdolSession implements GameSession {
   readonly gameId: string;
   private readonly picker: PicturePicker;
@@ -117,15 +125,13 @@ export class GuessTheIdolSession implements GameSession {
       await this.takeGuesses(round);
       round.open = false;
 
-      if (round.win) this.wins.push(round.win);
+      this.wins.push(...round.right);
       this.record(round);
       if (number < c.rounds) await this.drawNext();
 
       this.enter("result", c.pauseSeconds * 1000);
       const answer = contestantText(picture.contestant);
-      this.announce(
-        round.win ? say.win(number, round.win.name, answer, round.win.points) : say.nobody(answer),
-      );
+      this.announce(this.resultText(round, answer));
       await sleep(c.pauseSeconds * 1000, signal);
     }
 
@@ -137,20 +143,20 @@ export class GuessTheIdolSession implements GameSession {
   }
 
   // Runs a round's clock: each zoom for an equal share of the time, then the
-  // grace period. Returns early on the winning guess.
+  // grace period. Returns early on a guess that ends the round.
   private async takeGuesses(round: Round): Promise<void> {
     const totalMs = this.deps.config.roundSeconds * 1000;
     for (let zoom = 0; zoom < ZOOMS.length; zoom++) {
       round.zoom = zoom;
       this.enter("guessing", totalMs, round.startedAt + totalMs);
       await this.untilWon(round, round.startedAt + (totalMs * (zoom + 1)) / ZOOMS.length);
-      if (round.win) return;
+      if (round.won.signal.aborted) return;
     }
     this.enter("timesup", this.timing.graceMs);
     await this.untilWon(round, Date.now() + this.timing.graceMs);
   }
 
-  // Waits for a time, or until the round is won. Rejects if the game stops.
+  // Waits for a time, or until a guess ends the round. Rejects if the game stops.
   private async untilWon(round: Round, at: number): Promise<void> {
     const { signal } = this.deps;
     try {
@@ -174,22 +180,31 @@ export class GuessTheIdolSession implements GameSession {
   handleMessage(participant: Participant, text: string): boolean {
     const round = this.round;
     if (!round || !round.accepted.has(guessKey(text))) return false;
-    // The right answer is taken even when it's too late to win, so it doesn't
-    // reach commands or AI chat.
-    if (round.open && !round.win) {
-      const at = new Date();
-      round.win = {
-        key: participantKey(participant),
-        name: participant.displayName,
-        points: ZOOMS[round.zoom]!.points,
-        ms: at.getTime() - round.startedAt,
-        participant,
-        guess: text.trim(),
-        at,
-      };
-      round.won.abort();
+    // The right answer is taken even when it doesn't score, so it doesn't reach
+    // commands or AI chat.
+    const key = participantKey(participant);
+    const isFirst = round.right.length === 0;
+    if (!round.open || !(isFirst || this.everyone) || round.right.some((r) => r.key === key)) return true;
+    const at = new Date();
+    round.right.push({
+      key,
+      name: participant.displayName,
+      points: pointsAt(round.zoom, this.deps.config.scoring, isFirst),
+      ms: at.getTime() - round.startedAt,
+      participant,
+      guess: text.trim(),
+      at,
+    });
+    if (!this.everyone) round.won.abort();
+    // The same screen again, with their name on it.
+    else if (this.phase === "guessing" || this.phase === "timesup") {
+      this.deps.screen.show(this.snapshot(this.phase));
     }
     return true;
+  }
+
+  private get everyone(): boolean {
+    return this.deps.config.scoring === "everyone";
   }
 
   status(): GameStatusView {
@@ -213,10 +228,24 @@ export class GuessTheIdolSession implements GameSession {
   private note(): string | null {
     const round = this.round;
     if (!round) return null;
-    if (this.phase === "guessing") return `Zoom ${round.zoom + 1} of ${ZOOMS.length}.`;
+    const got = this.everyone ? ` ${round.right.length} got it.` : "";
+    if (this.phase === "guessing") return `Zoom ${round.zoom + 1} of ${ZOOMS.length}.${got}`;
+    if (this.phase === "timesup") return got.trim() || null;
     if (this.phase !== "result") return null;
     const answer = contestantText(round.picture.contestant);
-    return round.win ? `${round.win.name} guessed ${answer}.` : `Nobody guessed ${answer}.`;
+    const first = round.right[0];
+    if (!first) return `Nobody guessed ${answer}.`;
+    return this.everyone
+      ? `${first.name} guessed ${answer} first.${got}`
+      : `${first.name} guessed ${answer}.`;
+  }
+
+  private resultText(round: Round, answer: string): string {
+    const first = round.right[0];
+    if (!first) return say.nobody(answer);
+    return this.everyone
+      ? say.firstOf(round.number, first.name, answer, first.points, round.right.length - 1)
+      : say.win(round.number, first.name, answer, first.points);
   }
 
   // --- Rounds -------------------------------------------------------------
@@ -243,14 +272,13 @@ export class GuessTheIdolSession implements GameSession {
       startedAt: Date.now(),
       zoom: 0,
       open: true,
-      win: null,
+      right: [],
       won: new AbortController(),
     };
     return this.round;
   }
 
   private record(round: Round): void {
-    const { win } = round;
     this.saves.push(
       this.saveRound({
         gameId: this.gameId,
@@ -258,13 +286,13 @@ export class GuessTheIdolSession implements GameSession {
         startedAt: new Date(round.startedAt),
         contestant: round.picture.contestant,
         mediaId: round.picture.mediaId,
-        win: win && {
-          participant: win.participant,
-          guess: win.guess,
-          at: win.at,
-          points: win.points,
-          ms: win.ms,
-        },
+        right: round.right.map(({ participant, guess, at, points, ms }) => ({
+          participant,
+          guess,
+          at,
+          points,
+          ms,
+        })),
       }).catch((err: unknown) => {
         logger.error(
           { err, gameId: this.gameId, round: round.number },
@@ -283,7 +311,8 @@ export class GuessTheIdolSession implements GameSession {
   // --- The overlay ----------------------------------------------------------
 
   private subtitle(): string | null {
-    return this.deps.config.requireAct ? "HARD MODE" : null;
+    const modes = [this.everyone && "EVERYONE SCORES", this.deps.config.requireAct && "HARD MODE"];
+    return modes.filter(Boolean).join(" · ") || null;
   }
 
   private enter(phase: GuessTheIdolPhase, durationMs: number, endsAt = Date.now() + durationMs): void {
@@ -299,6 +328,7 @@ export class GuessTheIdolSession implements GameSession {
     const table = phase === "gameover" ? standings(this.wins) : null;
     // The answer is shown whole, whichever zoom it was guessed at.
     const zoom = round && phase === "guessing" ? round.zoom : ZOOMS.length - 1;
+    const first = round?.right[0];
     return {
       kind: "guessTheIdol",
       gameId: this.gameId,
@@ -314,7 +344,7 @@ export class GuessTheIdolSession implements GameSession {
       serverNow: Date.now(),
       zoom,
       zooms: ZOOMS.length,
-      points: ZOOMS[zoom]!.points,
+      points: pointsAt(zoom, this.deps.config.scoring, !first),
       picture: round && {
         url: mediaUrl(round.picture.path),
         mimeType: round.picture.mimeType,
@@ -323,7 +353,9 @@ export class GuessTheIdolSession implements GameSession {
       },
       // Real names even for a file with a custom one: they're the answer.
       answer: round && revealed ? contestantLines(round.picture.contestant) : null,
-      winner: round?.win && revealed ? { name: round.win.name, points: round.win.points } : null,
+      winner: first && revealed ? { name: first.name, points: first.points } : null,
+      everyone: this.everyone,
+      guessed: round && this.everyone ? guessedBox(round.right) : null,
       leaderboard: table && {
         top: table
           .slice(0, LEADERBOARD_SHOWN)
@@ -333,4 +365,12 @@ export class GuessTheIdolSession implements GameSession {
       preload: this.upNext ? [mediaUrl(this.upNext.path)] : [],
     };
   }
+}
+
+// The box of who's got it: the first to, then the newest, so everyone sees
+// their own name go up however many there are.
+function guessedBox(right: Round["right"]): GuessTheIdolOverlayState["guessed"] {
+  const [first, ...rest] = right.map(({ name, points }) => ({ name, points }));
+  const newest = rest.reverse().slice(0, GUESSED_SHOWN - 1);
+  return { count: right.length, players: first ? [first, ...newest] : [] };
 }

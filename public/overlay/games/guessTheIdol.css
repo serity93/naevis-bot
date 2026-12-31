@@ -25,6 +25,8 @@
 }
 
 .gti-arena {
+  position: relative;
+  width: 100%;
   margin-top: 24px;
   display: flex;
   flex-direction: column;
@@ -115,6 +117,86 @@
 
 .gti-verdict.nobody {
   color: #c4bfd0;
+}
+
+/* --- Who's got it, when everyone can score --------------------------------- */
+
+/* Always in the same place, whatever the picture's shape, so players know
+   where to look. */
+.gti-guessed {
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  right: 40px;
+  width: 370px;
+  height: 550px;
+  padding: 12px 16px;
+  border: 4px solid #ffd166;
+  border-radius: 24px;
+  background: rgba(20, 16, 32, 0.9);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.45);
+}
+
+.gti-guessed-title {
+  padding-bottom: 6px;
+  font-size: 34px;
+  font-weight: 900;
+  text-align: center;
+  color: #ffd166;
+}
+
+.gti-guessed-count {
+  color: #fff;
+}
+
+.gti-guessed-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  margin-top: 1px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.gti-guessed-row.first {
+  background: rgba(255, 209, 102, 0.22);
+}
+
+.gti-guessed-row.new {
+  animation: gti-got-it 1200ms ease-out both;
+}
+
+@keyframes gti-got-it {
+  from {
+    transform: scale(1.12);
+    background: rgba(255, 140, 200, 0.9);
+  }
+  25% {
+    transform: none;
+    background: rgba(255, 140, 200, 0.9);
+  }
+}
+
+.gti-guessed-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.gti-guessed-points {
+  color: #ffd166;
+}
+
+.gti-guessed-more {
+  padding-top: 6px;
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 /* --- The leaderboard ------------------------------------------------------ */

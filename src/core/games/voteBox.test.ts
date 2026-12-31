@@ -9,14 +9,23 @@ const viewer = (id: string, platform: Participant["platform"] = "twitch"): Parti
   displayName: `viewer${id}`,
 });
 
-test("each viewer's first vote is the one that counts", () => {
+test("each viewer has one vote, and can move it", () => {
   const box = new VoteBox(["1", "2"] as const);
-  assert.equal(box.cast(viewer("a"), "1"), true);
-  assert.equal(box.cast(viewer("a"), "2"), false);
-  assert.equal(box.cast(viewer("a"), "1"), false);
-  assert.equal(box.cast(viewer("b"), "2"), true);
+  assert.equal(box.cast(viewer("a"), "1", new Date(1)), true);
+  assert.equal(box.cast(viewer("b"), "2", new Date(2)), true);
+  // The same vote again changes nothing.
+  assert.equal(box.cast(viewer("a"), "1", new Date(3)), false);
   assert.deepEqual(box.counts(), [1, 1]);
+  assert.equal(box.cast(viewer("a"), "2", new Date(4)), true);
+  assert.deepEqual(box.counts(), [0, 2]);
   assert.equal(box.total, 2);
+  assert.deepEqual(
+    box.all().map((v) => [v.participant.externalId, v.choice, v.at.getTime()]),
+    [
+      ["a", "2", 4],
+      ["b", "2", 2],
+    ],
+  );
 });
 
 test("the same id on two platforms is two viewers", () => {
@@ -31,6 +40,7 @@ test("a closed box takes no more votes", () => {
   box.cast(viewer("a"), "1");
   box.close();
   assert.equal(box.cast(viewer("b"), "2"), false);
+  assert.equal(box.cast(viewer("a"), "2"), false);
   assert.deepEqual(box.counts(), [1, 0]);
   assert.equal(box.isOpen, false);
 });

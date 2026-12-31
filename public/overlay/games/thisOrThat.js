@@ -369,6 +369,20 @@ Games.register("thisOrThat", (root) => {
         if (live) Sounds.roundStart();
         break;
 
+      // Votes sent in time still arrive, since viewers see the stream late.
+      // The bar stays, empty, so the cards don't jump up and back.
+      case "timesup":
+        hideCenter();
+        arena.classList.remove("hidden");
+        syncCards(state);
+        resetOutcome();
+        setBanner(`Round ${state.round} of ${state.totalRounds} · Last votes coming in...`);
+        showVotes(state.votes, state.percents, state.totalVotes);
+        timer.classList.remove("hidden", "urgent");
+        timerFill.style.width = "0%";
+        timerText.textContent = "Time's up!";
+        break;
+
       case "tiebreak":
         hideCenter();
         arena.classList.remove("hidden");
@@ -421,7 +435,7 @@ Games.register("thisOrThat", (root) => {
   }
 
   function votes(update) {
-    if (!last || last.phase !== "voting" || update.round !== last.round) return;
+    if (!last || !["voting", "timesup"].includes(last.phase) || update.round !== last.round) return;
     showVotes(update.votes, update.percents, update.totalVotes);
   }
 

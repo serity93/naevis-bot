@@ -28,11 +28,14 @@ import { saveThisOrThatRound, type ThisOrThatRoundRecord } from "./store.js";
 // How long the parts of a game that aren't configurable last.
 export const THIS_OR_THAT_TIMING = {
   introMs: 4000, // the title and "Get ready!"
+  // "Time's up!", with votes still taken: viewers see the stream a few seconds
+  // late, so a vote they made in time arrives after the clock.
+  graceMs: 3000,
   tiebreakMs: 3200, // the roulette that picks a tied round's winner
   gameOverMs: 12_000, // "Game over!" and the champion or recap
   stoppedMs: 3000, // "Game stopped" after Stop is pressed
   votesEveryMs: 300, // how often the tally is sent while it's changing
-} as const;
+};
 
 export const THIS_OR_THAT_TITLE = "This or That";
 
@@ -53,6 +56,8 @@ export interface ThisOrThatDeps {
   startedByLogin: string;
   rng?: () => number;
   saveRound?: (record: ThisOrThatRoundRecord) => Promise<void>;
+  pickFile?: (idolId: string, actId: string) => Promise<PickedMedia | null>;
+  timing?: typeof THIS_OR_THAT_TIMING;
 }
 
 // One idol's turn on stage, with the picture they're shown with.
@@ -68,12 +73,14 @@ function entryText(entry: Entry): string {
 }
 
 // One game of This or That, from the intro to game over. Votes are chat
-// messages of exactly "1" or "2".
+// messages of exactly "1" or "2", and a viewer's last one in a round counts.
 export class ThisOrThatSession implements GameSession {
   readonly gameId: string;
   private readonly picker: ContestantPicker;
   private readonly rng: () => number;
   private readonly saveRound: (record: ThisOrThatRoundRecord) => Promise<void>;
+  private readonly pickFile: (idolId: string, actId: string) => Promise<PickedMedia | null>;
+  private readonly timing: typeof THIS_OR_THAT_TIMING;
 
   private phase: ThisOrThatPhase | "waiting" = "waiting";
   private endsAt: number | null = null;
@@ -90,7 +97,7 @@ export class ThisOrThatSession implements GameSession {
   private recap: { round: number; winner: Entry | null }[] = [];
   private entryCount = 0;
   private votesTimer: NodeJS.Timeout | null = null;
-  private lastSentTotal = -1;
+  private lastSentVotes = "";
   private readonly saves: Promise<void>[] = [];
 
   constructor(private readonly deps: ThisOrThatDeps) {
@@ -98,6 +105,8 @@ export class ThisOrThatSession implements GameSession {
     this.rng = deps.rng ?? Math.random;
     this.picker = new ContestantPicker(deps.pool, this.rng);
     this.saveRound = deps.saveRound ?? saveThisOrThatRound;
+    this.pickFile = deps.pickFile ?? pickMedia;
+    this.timing = deps.timing ?? THIS_OR_THAT_TIMING;
   }
 
   async run(): Promise<void> {
@@ -114,9 +123,9 @@ export class ThisOrThatSession implements GameSession {
     const elimination = c.mode === "elimination";
 
     await this.drawNext();
-    this.enter("intro", THIS_OR_THAT_TIMING.introMs);
+    this.enter("intro", this.timing.introMs);
     this.announce(say.starting(c));
-    await sleep(THIS_OR_THAT_TIMING.introMs, signal);
+    await sleep(this.timing.introMs, signal);
 
     for (let round = 1; round <= c.rounds; round++) {
       const entries = this.takeEntries();
@@ -135,6 +144,8 @@ export class ThisOrThatSession implements GameSession {
       );
       this.startVotesTimer();
       await sleep(c.roundSeconds * 1000, signal);
+      this.enter("timesup", this.timing.graceMs);
+      await sleep(this.timing.graceMs, signal);
       this.box.close();
       this.stopVotesTimer();
 
@@ -144,9 +155,9 @@ export class ThisOrThatSession implements GameSession {
       this.winner = resolution.winner;
 
       if (resolution.outcome === "TIEBREAK") {
-        this.enter("tiebreak", THIS_OR_THAT_TIMING.tiebreakMs);
+        this.enter("tiebreak", this.timing.tiebreakMs);
         this.announce(say.tiebreakStart(counts[0]));
-        await sleep(THIS_OR_THAT_TIMING.tiebreakMs, signal);
+        await sleep(this.timing.tiebreakMs, signal);
       }
 
       const winner = resolution.winner;
@@ -162,13 +173,13 @@ export class ThisOrThatSession implements GameSession {
 
     this.entries = null;
     this.box = null;
-    this.enter("gameover", THIS_OR_THAT_TIMING.gameOverMs);
+    this.enter("gameover", this.timing.gameOverMs);
     this.announce(
       this.champion
         ? say.gameOverChampion(entryText(this.champion.entry), this.champion.streak)
         : say.gameOver(),
     );
-    await sleep(THIS_OR_THAT_TIMING.gameOverMs, signal);
+    await sleep(this.timing.gameOverMs, signal);
     this.deps.screen.show(null);
   }
 
@@ -177,9 +188,9 @@ export class ThisOrThatSession implements GameSession {
     this.box?.close();
     if (why === "stop") {
       this.entries = null;
-      this.enter("stopped", THIS_OR_THAT_TIMING.stoppedMs);
+      this.enter("stopped", this.timing.stoppedMs);
       this.announce(say.stopped());
-      await new Promise((resolve) => setTimeout(resolve, THIS_OR_THAT_TIMING.stoppedMs));
+      await new Promise((resolve) => setTimeout(resolve, this.timing.stoppedMs));
     }
     this.deps.screen.show(null);
   }
@@ -229,7 +240,7 @@ export class ThisOrThatSession implements GameSession {
       drawn.map(async (contestant) => ({
         key: `e${++this.entryCount}`,
         contestant,
-        media: await pickMedia(contestant.idolId, contestant.actId),
+        media: await this.pickFile(contestant.idolId, contestant.actId),
       })),
     );
   }
@@ -290,7 +301,8 @@ export class ThisOrThatSession implements GameSession {
   private snapshot(): ThisOrThatOverlayState {
     const phase = this.phase as ThisOrThatPhase;
     const counts = (this.box?.counts() ?? [0, 0]) as [number, number];
-    const revealed = this.box !== null && (phase !== "voting" || !this.deps.config.hidePercentages);
+    const voting = phase === "voting" || phase === "timesup";
+    const revealed = this.box !== null && !(voting && this.deps.config.hidePercentages);
     const gameOver = phase === "gameover";
     return {
       kind: "thisOrThat",
@@ -327,14 +339,16 @@ export class ThisOrThatSession implements GameSession {
     };
   }
 
-  // Sends the tally while voting is open, but only when it has changed.
+  // Sends the tally while votes are taken, but only when it has changed. A
+  // changed vote moves the split without adding to the total.
   private startVotesTimer(): void {
-    this.lastSentTotal = -1;
+    this.lastSentVotes = "";
     const send = () => {
       const box = this.box;
-      if (!box || box.total === this.lastSentTotal) return;
-      this.lastSentTotal = box.total;
+      if (!box) return;
       const counts = box.counts();
+      if (counts.join() === this.lastSentVotes) return;
+      this.lastSentVotes = counts.join();
       const hidden = this.deps.config.hidePercentages;
       this.deps.screen.votes({
         gameId: this.gameId,
@@ -344,7 +358,7 @@ export class ThisOrThatSession implements GameSession {
         totalVotes: box.total,
       });
     };
-    this.votesTimer = setInterval(send, THIS_OR_THAT_TIMING.votesEveryMs);
+    this.votesTimer = setInterval(send, this.timing.votesEveryMs);
   }
 
   private stopVotesTimer(): void {

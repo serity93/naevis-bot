@@ -23,6 +23,10 @@ export const guessTheIdolConfigSchema = z.object({
     .max(GUESS_THE_IDOL_LIMITS.pauseSeconds.max),
   // Still images, moving ones (gifs and clips), or both.
   media: z.enum(["any", "image", "gif"]),
+  // Who can score in a round. "first": the first right answer wins and ends the
+  // round. "everyone": the round runs its full time and everyone who gets it
+  // scores. Games saved before there was a choice were all "first".
+  scoring: z.enum(["first", "everyone"]).default("first"),
   // Hard mode: a guess has to name the act the picture is filed under as well
   // as the idol, so IZ*ONE Chaewon and LE SSERAFIM Chaewon are different
   // answers.
@@ -39,6 +43,7 @@ export const DEFAULT_GUESS_THE_IDOL_CONFIG: GuessTheIdolConfig = {
   roundSeconds: 30,
   pauseSeconds: 6,
   media: "any",
+  scoring: "first",
   requireAct: false,
   actIds: [],
 };

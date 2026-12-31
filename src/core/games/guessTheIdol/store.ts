@@ -1,12 +1,20 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/client.js";
 import { userIdsFor } from "../records.js";
 import { participantKey, type Participant } from "../types.js";
 import type { Contestant } from "../thisOrThat/pool.js";
 
-// Kept in GameRound.data for a round somebody won.
+// Kept in GameRound.data for a round somebody got: everyone who scored, in the
+// order they got it. ms is how long into the round their guess came.
 export interface GuessRoundData {
+  scores: { userId: string; points: number; ms: number }[];
+}
+
+export interface RightGuess {
+  participant: Participant;
+  guess: string;
+  at: Date;
   points: number;
-  // How long into the round the winning guess came.
   ms: number;
 }
 
@@ -16,14 +24,17 @@ export interface GuessRoundRecord {
   startedAt: Date;
   contestant: Contestant;
   mediaId: string;
-  win: ({ participant: Participant; guess: string; at: Date } & GuessRoundData) | null;
+  // Everyone who scored, first to get it first. Empty when nobody did.
+  right: RightGuess[];
 }
 
-// Writes one finished round: the round, who was pictured, and the winning
-// guess. Wrong guesses can't be told from ordinary chat, so they aren't kept.
+// Writes one finished round: the round, who was pictured, and the guesses that
+// scored. Wrong ones can't be told from ordinary chat, so they aren't kept.
 export async function saveGuessRound(record: GuessRoundRecord): Promise<void> {
-  const { win, contestant } = record;
-  const userId = win ? (await userIdsFor([win.participant])).get(participantKey(win.participant))! : null;
+  const { right, contestant } = record;
+  const ids = await userIdsFor(right.map((r) => r.participant));
+  const scored = right.map((r) => ({ ...r, userId: ids.get(participantKey(r.participant))! }));
+  const data: GuessRoundData = { scores: scored.map(({ userId, points, ms }) => ({ userId, points, ms })) };
   await prisma.$transaction(async (tx) => {
     // A file can be deleted in the portal while it's on screen. The round is
     // still worth keeping, without it.
@@ -33,8 +44,8 @@ export async function saveGuessRound(record: GuessRoundRecord): Promise<void> {
         gameId: record.gameId,
         number: record.number,
         startedAt: record.startedAt,
-        outcome: win ? "WIN" : "NO_WINNER",
-        ...(win ? { data: { points: win.points, ms: win.ms } } : {}),
+        outcome: scored.length > 0 ? "WIN" : "NO_WINNER",
+        ...(scored.length > 0 ? { data: data as unknown as Prisma.InputJsonValue } : {}),
         idols: {
           create: {
             slot: 1,
@@ -43,9 +54,11 @@ export async function saveGuessRound(record: GuessRoundRecord): Promise<void> {
             mediaId: media?.id ?? null,
           },
         },
-        ...(win && userId
-          ? { votes: { create: { userId, choice: win.guess.slice(0, 100), createdAt: win.at } } }
-          : {}),
+        votes: {
+          createMany: {
+            data: scored.map((s) => ({ userId: s.userId, choice: s.guess.slice(0, 100), createdAt: s.at })),
+          },
+        },
       },
     });
   });

@@ -6,20 +6,20 @@ export interface CastVote<C extends string> {
   at: Date;
 }
 
-// The votes for one round. Everyone gets one vote: the first one counts, and
-// anything they send after is ignored, so a viewer can't change their mind or
-// spam a side. Closing the box ends the round's voting.
+// The votes for one round. Everyone gets one vote, and the last one they send
+// is the one that counts: voting again moves it, so a viewer can change their
+// mind but can't spam a side. Closing the box ends the round's voting.
 export class VoteBox<C extends string> {
   private readonly votes = new Map<string, CastVote<C>>();
   private open = true;
 
   constructor(private readonly choices: readonly C[]) {}
 
-  // True when this was the participant's first vote and it counted.
+  // True when it counted: the participant's first vote, or a change of side.
   cast(participant: Participant, choice: C, at = new Date()): boolean {
     if (!this.open || !this.choices.includes(choice)) return false;
     const key = participantKey(participant);
-    if (this.votes.has(key)) return false;
+    if (this.votes.get(key)?.choice === choice) return false;
     this.votes.set(key, { participant, choice, at });
     return true;
   }

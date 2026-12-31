@@ -582,9 +582,12 @@ and Twitch chat connected. Only one game runs at a time. There are two,
 Guess the lyric are planned.
 
 **This or That.** Two random idols appear side by side, each with a random
-image or clip of theirs, and chat votes by typing `1` or `2`. Each viewer's
-first vote in a round is the one that counts. Votes aren't passed on to
-commands or AI chat.
+image or clip of theirs, and chat votes by typing `1` or `2`. Each viewer has
+one vote a round and can change it by voting again: the last one counts. Votes
+aren't passed on to commands or AI chat.
+
+Viewers see the stream a few seconds late, so votes, and changes of vote, are
+still taken for 3 seconds after "Time's up!".
 
 Twitch won't let viewers who aren't mods or VIPs send the same message twice
 in a row, which would stop someone voting for side 1 two rounds running. So
@@ -627,10 +630,18 @@ picture would go straight onto the stream.
 
 **Guess the Idol.** One random picture of an idol, zoomed right in on a random
 spot. It zooms out twice, each zoom getting an equal share of the round's time,
-until the whole picture shows. The first in chat to name the idol wins the
-round, and the picture is revealed with "Guessed by <name>!", confetti and the
-fanfare. If nobody does, it's "Nobody got it..." and a sad trombone, and the
-idol is still named.
+until the whole picture shows. There are two ways to score:
+
+- **First right answer** wins the round and ends it. The picture is revealed
+  with "Guessed by <name>!", confetti and the fanfare.
+- **Everyone who gets it** scores. The round runs its full time, and each name
+  goes up in a box beside the picture as soon as they get it, with a ding. The
+  bot says nothing in chat about right guesses until the round is over, so
+  players look for their name on stream. Then it's "<name> got it first!" and
+  how many got it. The box has room for ten: the first, then the newest.
+
+If nobody gets it, it's "Nobody got it..." and a sad trombone, and the idol is
+still named.
 
 - **What's a guess**: a message that is only the idol's name. Their stage name,
   Korean name and aliases all count, and case, accents, spaces and punctuation
@@ -641,21 +652,31 @@ idol is still named.
   (its folder in `media/gifs/`), before or after the idol. IZ*ONE Chaewon and
   LE SSERAFIM Chaewon are different answers, so file each picture under the
   right act. A picture under a solo act takes the name alone.
-- **Points**: 3 for a win at the first zoom, 2 at the second, 1 once the whole
-  picture shows. Ties go to whoever took less time over their wins in all.
+- **Points** depend on the zoom, and ties go to whoever took less time over
+  their right answers in all:
+
+  | Right answer at | First right answer | Everyone: the first | Everyone: the rest |
+  | --------------- | ------------------ | ------------------- | ------------------ |
+  | Closest zoom    | 3                  | 5                   | 4                  |
+  | Half zoom       | 2                  | 3                   | 2                  |
+  | Whole picture   | 1                  | 2                   | 1                  |
+
+- **Copying**: when everyone can score, chat can see whose guess put a name in
+  the box and repeat it. Whoever does that before the next zoom gets the same
+  points as someone who worked it out.
 - **Stream delay**: viewers see the stream a few seconds late, so guesses are
   still taken for 3 seconds after "Time's up!". The streamer can play too, and
   sees the picture before chat does. The portal's live panel doesn't show the
   answer until the round is over.
 
 At the end, third, second and first place are revealed in turn, first as the
-champion, followed by the rest of the top ten. Only viewers who won a round are
+champion, followed by the rest of the top ten. Only viewers who scored are
 listed.
 
-The start form sets images, gifs or both (video clips count as gifs, WebP files
-as images), the number of rounds (1–50), the time for each round (6–180
-seconds, 30 by default), the pause on each answer (3–30 seconds, 6 by default),
-hard mode and **Only these groups**. It shows how many idols fit the options.
+The start form sets who scores, images, gifs or both (video clips count as gifs,
+WebP files as images), the number of rounds (1–50), the time for each round
+(6–180 seconds, 30 by default), the pause on each answer (3–30 seconds, 6 by
+default), hard mode and **Only these groups**. It shows how many idols fit the options.
 Every idol is equally likely however many files they have, and nobody repeats
 until everyone has come up. A file's custom display name is ignored here: the
 answer is always the idol's real name.
@@ -670,7 +691,7 @@ for a few seconds and tells chat. If the bot restarts mid-game, the overlay
 clears and the game is recorded as aborted. Reloading the OBS source mid-game
 is fine: it redraws the current screen.
 
-**Records.** Every game and round, the idols in it and each vote, or the winning
+**Records.** Every game and round, the idols in it and each vote, or each scoring
 guess and its points in Guess the Idol, are saved (`Game`, `GameRound`, `GameRoundIdol`, `GameVote`),
 ready for win rates or leaderboards later. The Games page lists the last 10
 games. Playing doesn't earn bot points yet.

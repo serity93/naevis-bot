@@ -15,13 +15,23 @@ export const guessTheIdolMessages = {
       c.requireAct
         ? `Type the idol's name and the group they're in for that picture, and nothing else, like "aespa Karina". For a soloist, just the name.`
         : "Type just the idol's name in chat."
-    } First right answer wins the round, and guess as often as you like!`,
+    } ${
+      c.scoring === "everyone"
+        ? "Everyone who gets it scores, and the first scores most. I won't say in chat who's right, so look for your name on stream!"
+        : "First right answer wins the round, and guess as often as you like!"
+    }`,
 
   roundStart: (round: number, total: number, seconds: number, requireAct: boolean) =>
     `Round ${round}/${total}: who is this? ${requireAct ? "Group and idol! " : ""}You have ${seconds} seconds!`,
 
   win: (round: number, winner: string, answer: string, points: number) =>
     `${winner} wins round ${round} for ${plural(points, "point")}! It was ${answer}.`,
+
+  // Everyone can score: who was first, and how many got it after them.
+  firstOf: (round: number, first: string, answer: string, points: number, others: number) =>
+    `${first} got round ${round} first for ${plural(points, "point")}! It was ${answer}.${
+      others > 0 ? ` ${others} more got it too!` : ""
+    }`,
 
   nobody: (answer: string) => `Nobody got it... It was ${answer}.`,
 

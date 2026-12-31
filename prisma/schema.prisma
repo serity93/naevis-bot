@@ -619,15 +619,15 @@ model GameRoundIdol {
   @@index([idolId, actId])
 }
 
-// One viewer's vote in one round. Only the first vote a viewer sends in a
-// round counts, which the unique index backs up.
+// One viewer's vote in one round. A viewer has one vote a round, which the
+// unique index backs up; if they change it, only the last is kept.
 model GameVote {
   id        String    @id @default(cuid())
   roundId   String
   round     GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  choice    String // "1" or "2" in This or That; the winning guess in Guess the Idol
+  choice    String // "1" or "2" in This or That; the guess that scored in Guess the Idol
   createdAt DateTime
 
   @@unique([roundId, userId])

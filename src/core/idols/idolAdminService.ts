@@ -69,6 +69,7 @@ export interface ActFields {
   debutDate?: string;
   disbandDate?: string;
   parent?: string;
+  deezerArtistId?: number;
   aliases: string[];
   // A solo act's one member, an idol who already exists.
   soloist?: string;

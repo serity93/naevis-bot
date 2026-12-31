@@ -34,6 +34,15 @@ export const thisOrThatConfigSchema = z.object({
 export type ThisOrThatConfig = z.infer<typeof thisOrThatConfigSchema>;
 export type ThisOrThatMode = ThisOrThatConfig["mode"];
 
+// The same game with songs in place of idols.
+export const songsConfigSchema = thisOrThatConfigSchema.extend({
+  // required: only acts with an image or clip of any member, so every card has
+  // a picture. optional: every act, some with just text. none: just text.
+  pictures: z.enum(["required", "optional", "none"]),
+});
+
+export type SongsConfig = z.infer<typeof songsConfigSchema>;
+
 export const DEFAULT_THIS_OR_THAT_CONFIG: ThisOrThatConfig = {
   mode: "normal",
   rounds: 10,
@@ -42,3 +51,5 @@ export const DEFAULT_THIS_OR_THAT_CONFIG: ThisOrThatConfig = {
   hidePercentages: false,
   actIds: [],
 };
+
+export const DEFAULT_SONGS_CONFIG: SongsConfig = { ...DEFAULT_THIS_OR_THAT_CONFIG, pictures: "required" };

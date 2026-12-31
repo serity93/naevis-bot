@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { GameOverlayState, GameVotesUpdate, ThisOrThatOverlayState } from "../overlayState.js";
+import type { ThisOrThatRound } from "./lineup.js";
 import type { Contestant } from "./pool.js";
-import type { ThisOrThatRoundRecord } from "./store.js";
 
 // The session's imports read the environment. None of it is used here.
 for (const key of [
@@ -16,6 +16,7 @@ for (const key of [
   process.env[key] ??= "test";
 }
 const { ThisOrThatSession } = await import("./session.js");
+const { IdolLineup } = await import("./idolLineup.js");
 
 const contestant = (idol: string): Contestant => ({
   idolId: idol,
@@ -41,7 +42,7 @@ interface Options {
 async function play(options: Options) {
   const shown: ThisOrThatOverlayState[] = [];
   const tallies: { phase: string; update: GameVotesUpdate }[] = [];
-  const saved: ThisOrThatRoundRecord[] = [];
+  const saved: ThisOrThatRound<Contestant>[] = [];
   const session = new ThisOrThatSession({
     gameId: "g",
     config: {
@@ -52,7 +53,10 @@ async function play(options: Options) {
       hidePercentages: options.hidePercentages ?? false,
       actIds: [],
     },
-    pool: [contestant("Karina"), contestant("Winter")],
+    lineup: new IdolLineup([contestant("Karina"), contestant("Winter")], {
+      saveRound: async (record) => void saved.push(record),
+      pickFile: async () => null,
+    }),
     announcer: { say: async () => {} },
     screen: {
       show: (state: GameOverlayState | null) => {
@@ -69,8 +73,6 @@ async function play(options: Options) {
     },
     signal: new AbortController().signal,
     startedByLogin: "admin",
-    saveRound: async (record) => void saved.push(record),
-    pickFile: async () => null,
     timing: { introMs: 1, graceMs: 80, tiebreakMs: 1, gameOverMs: 1, stoppedMs: 1, votesEveryMs: 5 },
   });
   await session.run();

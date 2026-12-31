@@ -88,7 +88,7 @@ const IDOL_FIELDS = [
   "birthCountry",
   "gender",
 ];
-const ACT_FIELDS = ["kind", "name", "nativeName", "debutDate", "disbandDate", "parent"];
+const ACT_FIELDS = ["kind", "name", "nativeName", "debutDate", "disbandDate", "parent", "deezerArtistId"];
 
 // A membership is one stint, matched on idol and join date as the import does.
 function memberKey(member: Json): string {

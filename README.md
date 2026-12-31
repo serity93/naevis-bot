@@ -168,6 +168,7 @@ Not built yet, on purpose:
 src/
   core/            platform-agnostic logic: shared commands, user tracking, points, watchtime accrual, account linking, reaction-role and auto-role storage
   core/games/      chat games: the game manager, vote counting, and each game (This or That, Guess the Idol)
+  core/songs/      song titles, looked up on Deezer when a game needs them
   discord/reactionRoles/  reaction-role setup panel, publishing, and reaction handling
   discord/autoRole.ts     assigns the auto role once a new member is past screening and onboarding
   core/ai/         persona, prompt assembly, Ollama provider, rate limits, conversation buffer
@@ -354,6 +355,8 @@ npm run idols:import -- data/idols.json
   listed. Anything not in the file is never touched, so files can be split up
   however is convenient. An act's members can refer to idols imported by an
   earlier file.
+- **Song games.** An act's `deezerArtistId` lets it come up in
+  [This or That (songs)](#8-games).
 - **All or nothing.** The file is checked first (dates, codes, references,
   duplicates, at most one current company per act, the solo rules) and every
   problem is listed at once; then it's written in a single transaction.
@@ -577,9 +580,9 @@ redirect URI too.
 
 Chat games run on the stream overlay and are started from the admin portal's
 **Games** page. They need the overlay and portal from the previous section,
-and Twitch chat connected. Only one game runs at a time. There are two,
-**This or That (idols)** and **Guess the Idol**; This or That with songs and
-Guess the lyric are planned.
+and Twitch chat connected. Only one game runs at a time. There are three,
+**This or That (idols)**, **This or That (songs)** and **Guess the Idol**;
+Guess the lyric is planned.
 
 **This or That.** Two random idols appear side by side, each with a random
 image or clip of theirs, and chat votes by typing `1` or `2`. Each viewer has
@@ -627,6 +630,31 @@ Nobody appears twice in a game until everyone in the pool has, and an idol in
 two acts never faces themselves. Images aren't fetched from the internet: there
 is no source that reliably finds the right person, and a wrong or unsuitable
 picture would go straight onto the stream.
+
+**This or That (songs).** The same game with two songs in place of idols, each
+shown under its act's name with a random picture of the act. When the act has
+none, one of its members in another act is used, such as a soloist's from
+their group. **Pictures** can also be set to use every act, picture or not, or to
+show none at all; a card without a picture shrinks to fit its text. **Only these
+groups** with one group ticked pits its songs against each other.
+
+- **Where songs come from**: titles are looked up on Deezer's public API, which
+  needs no key, as the game starts, so starting can take a few seconds. They
+  come from each act's most played songs, each counted once however many remixes,
+  live takes or other versions there are, and leaving out songs the act only
+  features on. If Deezer can't be reached the game doesn't start; once it has
+  started, it no longer needs Deezer.
+- **What's stored**: no songs. Titles stay in memory for a few hours, and a
+  round's record says whose songs were up and which won, not their titles.
+- **Which acts can appear**: those with a `deezerArtistId`, the number in the
+  act's `deezer.com/artist/` address. Set it in the idol data file, or when
+  adding an act in the portal. Check it by the songs on that page rather than
+  the name: many artists there share one. `data/idols.seed.json` has it for
+  the acts found with songs.
+- **Titles only**: Deezer's [terms](https://developers.deezer.com/termsofuse)
+  limit its API to non-commercial use and don't allow its content to be
+  combined with visuals or its recordings to be played outside its own player,
+  so there are no previews or covers.
 
 **Guess the Idol.** One random picture of an idol, zoomed right in on a random
 spot. It zooms out twice, each zoom getting an equal share of the round's time,
@@ -691,7 +719,7 @@ for a few seconds and tells chat. If the bot restarts mid-game, the overlay
 clears and the game is recorded as aborted. Reloading the OBS source mid-game
 is fine: it redraws the current screen.
 
-**Records.** Every game and round, the idols in it and each vote, or each scoring
+**Records.** Every game and round, the idols (or whose songs) in it and each vote, or each scoring
 guess and its points in Guess the Idol, are saved (`Game`, `GameRound`, `GameRoundIdol`, `GameVote`),
 ready for win rates or leaderboards later. The Games page lists the last 10
 games. Playing doesn't earn bot points yet.

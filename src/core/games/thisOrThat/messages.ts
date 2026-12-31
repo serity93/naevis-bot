@@ -12,8 +12,8 @@ function plural(n: number, word: string): string {
 }
 
 export const thisOrThatMessages = {
-  starting: (c: ThisOrThatConfig) =>
-    `This or That${c.mode === "elimination" ? " (Elimination)" : ""} is starting: ${plural(c.rounds, "round")}! Type 1 or 2 in chat to vote, and vote again to change your mind. If Twitch won't let you send the same vote twice, type 11 or 22 instead.`,
+  starting: (c: ThisOrThatConfig, theme: string | null) =>
+    `This or That${theme ? `: ${theme}` : ""}${c.mode === "elimination" ? " (Elimination)" : ""} is starting: ${plural(c.rounds, "round")}! Type 1 or 2 in chat to vote, and vote again to change your mind. If Twitch won't let you send the same vote twice, type 11 or 22 instead.`,
 
   roundStart: (round: number, total: number, seconds: number, one: string, two: string) =>
     `Round ${round}/${total}: ${article(seconds)} ${seconds} second round has started! Type 1 for ${one} or 2 for ${two}!`,

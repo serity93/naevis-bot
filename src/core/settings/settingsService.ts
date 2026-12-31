@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db/client.js";
 import type { GuessTheIdolConfig } from "../games/guessTheIdol/config.js";
-import type { ThisOrThatConfig } from "../games/thisOrThat/config.js";
+import type { SongsConfig, ThisOrThatConfig } from "../games/thisOrThat/config.js";
 import type { RarityWeights } from "../idols/rarity.js";
 
 // Every runtime setting and the shape of its value. A key is added here
@@ -18,6 +18,8 @@ export interface SettingValues {
   // The options the last This or That game was started with, so the Games
   // page offers them again. Unset means DEFAULT_THIS_OR_THAT_CONFIG.
   "games.thisOrThat.lastConfig": ThisOrThatConfig;
+  // The same for This or That with songs, or DEFAULT_SONGS_CONFIG.
+  "games.thisOrThatSongs.lastConfig": SongsConfig;
   // The same for Guess the Idol, or DEFAULT_GUESS_THE_IDOL_CONFIG.
   "games.guessTheIdol.lastConfig": GuessTheIdolConfig;
 }

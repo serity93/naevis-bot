@@ -281,6 +281,9 @@ function actForm(failed: FailedForm | null): SafeHtml {
         ${input(v, "parent", "Parent group", { list: "group-slugs", hint: "Sub-units only." })}
         ${input(v, "soloist", "Soloist", { list: "idol-slugs", hint: "Solo acts only: the idol's slug." })}
         ${input(v, "aliases", "Aliases", { placeholder: "Comma-separated" })}
+        ${input(v, "deezerArtistId", "Deezer artist ID", {
+          hint: "For song games: the number in the act's deezer.com/artist/ address.",
+        })}
         ${input(v, "slug", "Slug", { hint: "Blank to make one from the name. Permanent once saved." })}
       </div>
       <div class="form-actions row"><button type="submit">Add act</button></div>
@@ -451,6 +454,8 @@ export function registerAdminIdolRoutes(app: FastifyInstance): void {
       debutDate: text(body, "debutDate"),
       disbandDate: text(body, "disbandDate"),
       parent: text(body, "parent"),
+      // Anything but a number becomes NaN, which the import turns down.
+      deezerArtistId: text(body, "deezerArtistId") ? Number(text(body, "deezerArtistId")) : undefined,
       aliases: list(body, "aliases"),
       // Only a solo act has a soloist; a stray value on a group is ignored.
       soloist: kind === ActKind.SOLO ? text(body, "soloist") : undefined,

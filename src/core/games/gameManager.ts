@@ -7,9 +7,12 @@ import { loadPictures } from "./guessTheIdol/pool.js";
 import { GuessTheIdolSession } from "./guessTheIdol/session.js";
 import { abortInterruptedGames, createGameRecord, finishGameRecord } from "./records.js";
 import { sleep } from "./timing.js";
-import type { ThisOrThatConfig } from "./thisOrThat/config.js";
+import type { SongsConfig, ThisOrThatConfig } from "./thisOrThat/config.js";
+import { IdolLineup } from "./thisOrThat/idolLineup.js";
 import { distinctIdols, loadContestants } from "./thisOrThat/pool.js";
 import { ThisOrThatSession, type GameScreen } from "./thisOrThat/session.js";
+import { SongLineup } from "./thisOrThat/songLineup.js";
+import { actsToPlay, gatherSongs, loadSongActs, songsNeeded } from "./thisOrThat/songPool.js";
 import {
   STREAM_VENUE,
   type GameAnnouncer,
@@ -87,7 +90,29 @@ class GameManager {
       return {
         kind: "THIS_OR_THAT_IDOL",
         config,
-        create: (deps) => new ThisOrThatSession({ ...deps, config, pool }),
+        create: (deps) => new ThisOrThatSession({ ...deps, config, lineup: new IdolLineup(pool) }),
+      };
+    });
+  }
+
+  // Looks up every song the game needs before it starts, so losing Deezer
+  // partway through can't hold up a round.
+  startThisOrThatSongs(config: SongsConfig, startedByLogin: string): Promise<StartResult> {
+    return this.start(startedByLogin, async () => {
+      const acts = actsToPlay(await loadSongActs(config.actIds), config.pictures);
+      if (acts.length === 0) return "No group with a Deezer artist ID fits those options.";
+      const { songs, failed } = await gatherSongs(acts, songsNeeded(config.mode, config.rounds));
+      if (failed > 0) logger.warn({ failed, songs: songs.length }, "Some songs couldn't be looked up");
+      if (new Set(songs.map((s) => s.key)).size < 2) {
+        return failed > 0
+          ? "Couldn't get songs from Deezer. Try again in a minute."
+          : "Those groups have fewer than two songs on Deezer.";
+      }
+      await setSetting("games.thisOrThatSongs.lastConfig", config);
+      return {
+        kind: "THIS_OR_THAT_SONG",
+        config,
+        create: (deps) => new ThisOrThatSession({ ...deps, config, lineup: new SongLineup(songs) }),
       };
     });
   }

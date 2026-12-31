@@ -79,7 +79,10 @@ async function lastThisOrThat(): Promise<ThisOrThatConfig> {
 
 async function lastSongs(): Promise<SongsConfig> {
   const stored = await getSetting("games.thisOrThatSongs.lastConfig");
-  const parsed = songsConfigSchema.safeParse(stored);
+  // Options saved when pictures were a tick box, picturesOnly.
+  const old = stored as { picturesOnly?: boolean } | null;
+  const pictures = old?.picturesOnly === false ? "optional" : "required";
+  const parsed = songsConfigSchema.safeParse({ pictures, ...stored });
   return parsed.success ? parsed.data : DEFAULT_SONGS_CONFIG;
 }
 
@@ -196,8 +199,10 @@ function thisOrThatForm(config: ThisOrThatConfig, pool: Contestant[], canStart: 
 
 function songsForm(config: SongsConfig, acts: SongAct[], canStart: string | null): SafeHtml {
   const pictured = acts.filter((a) => a.pictures.length > 0).length;
+  const option = (value: SongsConfig["pictures"], label: string) =>
+    html`<option value="${value}" ${config.pictures === value ? html`selected` : ""}>${label}</option>`;
   return html`<p>
-      The same game with two songs, each shown with a picture of the act. Titles are looked up on Deezer as
+      The same game with two songs, with or without a picture of the act. Titles are looked up on Deezer as
       the game starts, from each act's most played songs, so starting can take a few seconds.
     </p>
     <p class="hint">
@@ -206,10 +211,15 @@ function songsForm(config: SongsConfig, acts: SongAct[], canStart: string | null
     </p>
     <form method="post" action="${PAGE}/this-or-that-songs/start">
       ${votingOptions(config, "songs")}
-      <label class="check">
-        <input type="checkbox" name="picturesOnly" value="1" ${config.picturesOnly ? html`checked` : ""} />
-        Only acts with a picture (otherwise some cards are just text)
-      </label>
+      <div class="row game-options">
+        <label>
+          Pictures
+          <select name="pictures">
+            ${option("required", "Only acts with a picture")}
+            ${option("optional", "Every act, some just text")} ${option("none", "No pictures, just text")}
+          </select>
+        </label>
+      </div>
       ${actFilter(
         acts.map((a) => ({ id: a.id, name: a.name, note: a.pictures.length > 0 ? "" : "no picture" })),
         config.actIds,
@@ -540,7 +550,7 @@ function readThisOrThat(body: Record<string, unknown>) {
 }
 
 function readSongs(body: Record<string, unknown>) {
-  return songsConfigSchema.safeParse({ ...votingFields(body), picturesOnly: body.picturesOnly === "1" });
+  return songsConfigSchema.safeParse({ ...votingFields(body), pictures: body.pictures });
 }
 
 function badThisOrThatOptions(): string {

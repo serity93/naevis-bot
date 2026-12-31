@@ -16,7 +16,7 @@ for (const key of [
 ]) {
   process.env[key] ??= "test";
 }
-const { gatherSongs, SongPicker, songsNeeded } = await import("./songPool.js");
+const { actsToPlay, gatherSongs, SongPicker, songsNeeded } = await import("./songPool.js");
 const { SongLineup } = await import("./songLineup.js");
 const { ThisOrThatSession } = await import("./session.js");
 const { songKey } = await import("../../songs/titles.js");
@@ -35,6 +35,21 @@ const act = (n: number, pictures: PickedMedia[] = []): SongAct => ({
 });
 const song = (of: SongAct, title: string): Song => ({ act: of, title, key: songKey(title) });
 const acts = (count: number) => Array.from({ length: count }, (_, i) => act(i + 1));
+
+test("pictures can be required, optional or left out", () => {
+  const pool = [act(1, [picture("p1")]), act(2)];
+  const played = (pictures: "required" | "optional" | "none") =>
+    actsToPlay(pool, pictures).map((a) => [a.id, a.pictures.length]);
+  assert.deepEqual(played("required"), [["act1", 1]]);
+  assert.deepEqual(played("optional"), [
+    ["act1", 1],
+    ["act2", 0],
+  ]);
+  assert.deepEqual(played("none"), [
+    ["act1", 0],
+    ["act2", 0],
+  ]);
+});
 
 test("looks up only as many acts as a game needs", async () => {
   const asked: number[] = [];

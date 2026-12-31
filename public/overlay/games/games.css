@@ -186,6 +186,13 @@
   position: relative;
   width: 540px;
   height: 650px;
+  transition: height 400ms ease;
+}
+
+/* Neither card has a picture: only as tall as cards of text need, so they sit
+   up under the banner. Changes along with the hidden picture's height. */
+.tot-arena.no-media .tot-side {
+  height: 302px;
 }
 
 .tot-vs {
@@ -285,6 +292,11 @@
   justify-content: center;
 }
 
+/* A card with no picture is only as big as its text. */
+.no-media > .tot-media {
+  display: none;
+}
+
 .tot-media .media {
   width: 100%;
   height: 100%;
@@ -319,6 +331,12 @@
   font-weight: 900;
   line-height: 1.05;
   white-space: nowrap;
+}
+
+/* A long title is shrunk to fit; its line keeps its height, so two cards of
+   text stay the same size. */
+.tot-arena.no-media .tot-name {
+  line-height: 59px;
 }
 
 /* The vote bar, with the share written over it. */
@@ -421,6 +439,13 @@
   font-size: 24px;
   font-weight: 900;
   color: #ffb347;
+}
+
+/* With no picture for it to sit over, the streak hangs off the bottom edge,
+   clear of the act's name. */
+.tot-card.crowned.no-media .tot-streak {
+  inset: auto auto -24px 50%;
+  transform: translateX(-50%);
 }
 
 .tot-card.crowned {
@@ -657,10 +682,19 @@
   font-weight: 900;
 }
 
+/* Next to rounds that had pictures, stays the size of its text. */
+.tot-recap-item.no-media {
+  align-self: flex-end;
+}
+
 .tot-recap-item.tie {
   justify-content: center;
   min-height: calc(var(--size) * 1.3);
   border-color: rgba(255, 255, 255, 0.5);
+}
+
+.tot-recap.no-media .tot-recap-item.tie {
+  min-height: 0;
 }
 
 .tot-recap-tie {

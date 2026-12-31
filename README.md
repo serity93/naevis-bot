@@ -634,9 +634,9 @@ picture would go straight onto the stream.
 **This or That (songs).** The same game with two songs in place of idols, each
 shown under its act's name with a random picture of the act. When the act has
 none, one of its members in another act is used, such as a soloist's from
-their group. **Only acts with a picture** is on by default; turned off, some
-cards are just text. **Only these groups** with one group ticked pits its songs
-against each other.
+their group. **Pictures** can also be set to use every act, picture or not, or to
+show none at all; a card without a picture shrinks to fit its text. **Only these
+groups** with one group ticked pits its songs against each other.
 
 - **Where songs come from**: titles are looked up on Deezer's public API, which
   needs no key, as the game starts, so starting can take a few seconds. They

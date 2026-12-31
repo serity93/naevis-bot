@@ -67,7 +67,7 @@ Games.register("thisOrThat", (root) => {
     const frameBox = el("div", "tot-media");
     const file = media(card.mediaUrl, card.mimeType);
     if (file) frameBox.append(file);
-    else frameBox.classList.add("empty");
+    else node.classList.add("no-media");
     const act = el("div", "tot-act", card.act);
     const name = el("div", "tot-name", card.name);
     const bar = el("div", "tot-bar");
@@ -84,6 +84,10 @@ Games.register("thisOrThat", (root) => {
   // stays put (the champion); anything else leaves and its replacement
   // slides in.
   function syncCards(state) {
+    arena.classList.toggle(
+      "no-media",
+      state.cards.every((card) => !card.mediaUrl),
+    );
     state.cards.forEach((card, side) => {
       const current = cards[side];
       if (current && current.key === card.key) {
@@ -274,7 +278,7 @@ Games.register("thisOrThat", (root) => {
     const frameBox = el("div", "tot-media");
     const file = media(card.mediaUrl, card.mimeType);
     if (file) frameBox.append(file);
-    else frameBox.classList.add("empty");
+    else node.classList.add("no-media");
     node.append(frameBox, el("div", "tot-act", card.act), el("div", "tot-name", card.name));
     return node;
   }
@@ -319,6 +323,11 @@ Games.register("thisOrThat", (root) => {
     } else if (state.recap) {
       later(() => {
         const strip = el("div", "tot-recap");
+        // Just text: a tie's tile shrinks to match the rest.
+        strip.classList.toggle(
+          "no-media",
+          state.recap.every((r) => !r.winner?.mediaUrl),
+        );
         const n = state.recap.length;
         strip.style.setProperty("--size", n <= 5 ? "210px" : n <= 10 ? "150px" : n <= 20 ? "110px" : "84px");
         state.recap.forEach((r, i) => {

@@ -3,7 +3,7 @@ import { logger } from "../../../logger.js";
 import type { PickedMedia } from "../../idols/mediaService.js";
 import { topSongs } from "../../songs/deezer.js";
 import { songKey } from "../../songs/titles.js";
-import type { ThisOrThatMode } from "./config.js";
+import type { SongsConfig, ThisOrThatMode } from "./config.js";
 
 // An act whose songs can be looked up.
 export interface SongAct {
@@ -57,6 +57,12 @@ export async function loadSongActs(actIds: string[] = []): Promise<SongAct[]> {
       pictures: files.map(({ id, path, mimeType, displayName }) => ({ id, path, mimeType, displayName })),
     };
   });
+}
+
+// The acts a game can draw from, with only the pictures it should show.
+export function actsToPlay(acts: readonly SongAct[], pictures: SongsConfig["pictures"]): SongAct[] {
+  if (pictures === "none") return acts.map((act) => ({ ...act, pictures: [] }));
+  return acts.filter((act) => pictures === "optional" || act.pictures.length > 0);
 }
 
 // How many songs a game can get through: two a round in normal mode, one new

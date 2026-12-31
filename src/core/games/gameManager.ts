@@ -12,7 +12,7 @@ import { IdolLineup } from "./thisOrThat/idolLineup.js";
 import { distinctIdols, loadContestants } from "./thisOrThat/pool.js";
 import { ThisOrThatSession, type GameScreen } from "./thisOrThat/session.js";
 import { SongLineup } from "./thisOrThat/songLineup.js";
-import { gatherSongs, loadSongActs, songsNeeded } from "./thisOrThat/songPool.js";
+import { actsToPlay, gatherSongs, loadSongActs, songsNeeded } from "./thisOrThat/songPool.js";
 import {
   STREAM_VENUE,
   type GameAnnouncer,
@@ -99,9 +99,7 @@ class GameManager {
   // partway through can't hold up a round.
   startThisOrThatSongs(config: SongsConfig, startedByLogin: string): Promise<StartResult> {
     return this.start(startedByLogin, async () => {
-      const acts = (await loadSongActs(config.actIds)).filter(
-        (act) => !config.picturesOnly || act.pictures.length > 0,
-      );
+      const acts = actsToPlay(await loadSongActs(config.actIds), config.pictures);
       if (acts.length === 0) return "No group with a Deezer artist ID fits those options.";
       const { songs, failed } = await gatherSongs(acts, songsNeeded(config.mode, config.rounds));
       if (failed > 0) logger.warn({ failed, songs: songs.length }, "Some songs couldn't be looked up");

@@ -53,6 +53,7 @@ const actSelect = {
   nativeName: true,
   debutDate: true,
   disbandDate: true,
+  deezerArtistId: true,
   parentAct: { select: { slug: true } },
   aliases: { select: { alias: true } },
   companies: {
@@ -112,6 +113,7 @@ function exportAct(act: ActRow): ExportedAct {
     debutDate: dateString(act.debutDate),
     disbandDate: dateString(act.disbandDate),
     parent: act.parentAct?.slug ?? null,
+    deezerArtistId: act.deezerArtistId,
     aliases: nonEmpty(act.aliases.map((a) => a.alias).sort()),
     companies: nonEmpty(companies),
     members,

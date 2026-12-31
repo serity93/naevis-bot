@@ -1,5 +1,5 @@
 import { logger } from "../../../logger.js";
-import { mediaUrl, pickMedia, type PickedMedia } from "../../idols/mediaService.js";
+import { mediaUrl } from "../../idols/mediaService.js";
 import type {
   GameOverlayState,
   GameVotesUpdate,
@@ -21,9 +21,8 @@ import {
   type Side,
   type VoteChoice,
 } from "./logic.js";
+import type { Entrant, Lineup, ThisOrThatRound } from "./lineup.js";
 import { thisOrThatMessages as say } from "./messages.js";
-import { ContestantPicker, contestantLines, contestantText, type Contestant } from "./pool.js";
-import { saveThisOrThatRound, type ThisOrThatRoundRecord } from "./store.js";
 
 // How long the parts of a game that aren't configurable last.
 export const THIS_OR_THAT_TIMING = {
@@ -46,40 +45,29 @@ export interface GameScreen {
   votes(update: GameVotesUpdate): void;
 }
 
-export interface ThisOrThatDeps {
+export interface ThisOrThatDeps<S> {
   gameId: string;
   config: ThisOrThatConfig;
-  pool: Contestant[];
+  // What's being voted on: idols or songs.
+  lineup: Lineup<S>;
   announcer: GameAnnouncer;
   screen: GameScreen;
   signal: AbortSignal;
   startedByLogin: string;
   rng?: () => number;
-  saveRound?: (record: ThisOrThatRoundRecord) => Promise<void>;
-  pickFile?: (idolId: string, actId: string) => Promise<PickedMedia | null>;
   timing?: typeof THIS_OR_THAT_TIMING;
 }
 
-// One idol's turn on stage, with the picture they're shown with.
-interface Entry {
+// One idol's or song's turn on stage.
+interface Entry<S> extends Entrant<S> {
   key: string;
-  contestant: Contestant;
-  media: PickedMedia | null;
-}
-
-// What to call an entry in text: its file's custom name, or its act and idol.
-function entryText(entry: Entry): string {
-  return contestantText(entry.contestant, entry.media?.displayName);
 }
 
 // One game of This or That, from the intro to game over. Votes are chat
 // messages of exactly "1" or "2", and a viewer's last one in a round counts.
-export class ThisOrThatSession implements GameSession {
+export class ThisOrThatSession<S> implements GameSession {
   readonly gameId: string;
-  private readonly picker: ContestantPicker;
   private readonly rng: () => number;
-  private readonly saveRound: (record: ThisOrThatRoundRecord) => Promise<void>;
-  private readonly pickFile: (idolId: string, actId: string) => Promise<PickedMedia | null>;
   private readonly timing: typeof THIS_OR_THAT_TIMING;
 
   private phase: ThisOrThatPhase | "waiting" = "waiting";
@@ -87,25 +75,22 @@ export class ThisOrThatSession implements GameSession {
   private phaseMs = 0;
   private seq = 0;
   private round = 0;
-  private entries: [Entry, Entry] | null = null;
+  private entries: [Entry<S>, Entry<S>] | null = null;
   // Drawn while the previous result is up, so their files can preload.
-  private upNext: Entry[] = [];
+  private upNext: Entry<S>[] = [];
   private box: VoteBox<VoteChoice> | null = null;
   private winner: Side | null = null;
   private outcome: RoundOutcome | null = null;
-  private champion: Champion<Entry> | null = null;
-  private recap: { round: number; winner: Entry | null }[] = [];
+  private champion: Champion<Entry<S>> | null = null;
+  private recap: { round: number; winner: Entry<S> | null }[] = [];
   private entryCount = 0;
   private votesTimer: NodeJS.Timeout | null = null;
   private lastSentVotes = "";
   private readonly saves: Promise<void>[] = [];
 
-  constructor(private readonly deps: ThisOrThatDeps) {
+  constructor(private readonly deps: ThisOrThatDeps<S>) {
     this.gameId = deps.gameId;
     this.rng = deps.rng ?? Math.random;
-    this.picker = new ContestantPicker(deps.pool, this.rng);
-    this.saveRound = deps.saveRound ?? saveThisOrThatRound;
-    this.pickFile = deps.pickFile ?? pickMedia;
     this.timing = deps.timing ?? THIS_OR_THAT_TIMING;
   }
 
@@ -124,12 +109,12 @@ export class ThisOrThatSession implements GameSession {
 
     await this.drawNext();
     this.enter("intro", this.timing.introMs);
-    this.announce(say.starting(c));
+    this.announce(say.starting(c, this.deps.lineup.theme));
     await sleep(this.timing.introMs, signal);
 
     for (let round = 1; round <= c.rounds; round++) {
       const entries = this.takeEntries();
-      // Only with fewer than two idols, which starting a game checks for.
+      // Only with fewer than two to choose from, which starting a game checks for.
       if (!entries) break;
       this.round = round;
       this.entries = entries;
@@ -139,9 +124,7 @@ export class ThisOrThatSession implements GameSession {
       const startedAt = new Date();
 
       this.enter("voting", c.roundSeconds * 1000);
-      this.announce(
-        say.roundStart(round, c.rounds, c.roundSeconds, entryText(entries[0]), entryText(entries[1])),
-      );
+      this.announce(say.roundStart(round, c.rounds, c.roundSeconds, entries[0].text, entries[1].text));
       this.startVotesTimer();
       await sleep(c.roundSeconds * 1000, signal);
       this.enter("timesup", this.timing.graceMs);
@@ -175,9 +158,7 @@ export class ThisOrThatSession implements GameSession {
     this.box = null;
     this.enter("gameover", this.timing.gameOverMs);
     this.announce(
-      this.champion
-        ? say.gameOverChampion(entryText(this.champion.entry), this.champion.streak)
-        : say.gameOver(),
+      this.champion ? say.gameOverChampion(this.champion.entry.text, this.champion.streak) : say.gameOver(),
     );
     await sleep(this.timing.gameOverMs, signal);
     this.deps.screen.show(null);
@@ -212,41 +193,33 @@ export class ThisOrThatSession implements GameSession {
       round: this.round,
       totalRounds: this.deps.config.rounds,
       endsAt: this.endsAt,
-      sides: this.entries
-        ? this.entries.map((e, i) => ({ label: entryText(e), votes: counts[i] ?? 0 }))
-        : null,
+      sides: this.entries ? this.entries.map((e, i) => ({ label: e.text, votes: counts[i] ?? 0 })) : null,
       totalVotes: this.box?.total ?? 0,
       note: null,
       startedByLogin: this.deps.startedByLogin,
     };
   }
 
-  // --- Drawing idols ----------------------------------------------------
+  // --- Drawing who's next -----------------------------------------------
 
-  // Draws whoever comes on next: two idols for a fresh pair, or one
-  // challenger to face the champion. The champion is on screen, so they can't
-  // be drawn as their own challenger.
+  // Draws whoever comes on next: two for a fresh pair, or one challenger to
+  // face the champion.
   private async drawNext(): Promise<void> {
-    const drawn: Contestant[] = [];
+    const { lineup } = this.deps;
+    const drawn: Entrant<S>[] = [];
     if (this.champion) {
-      const challenger = this.picker.next(new Set([this.champion.entry.contestant.idolId]));
+      const challenger = await lineup.draw(this.champion.entry);
       if (challenger) drawn.push(challenger);
     } else {
-      const first = this.picker.next();
-      const second = first ? this.picker.next(new Set([first.idolId])) : null;
+      const first = await lineup.draw(null);
+      const second = first ? await lineup.draw(first) : null;
       if (first && second) drawn.push(first, second);
     }
-    this.upNext = await Promise.all(
-      drawn.map(async (contestant) => ({
-        key: `e${++this.entryCount}`,
-        contestant,
-        media: await this.pickFile(contestant.idolId, contestant.actId),
-      })),
-    );
+    this.upNext = drawn.map((entrant) => ({ ...entrant, key: `e${++this.entryCount}` }));
   }
 
   // The next round's two sides. The champion keeps their side of the stage.
-  private takeEntries(): [Entry, Entry] | null {
+  private takeEntries(): [Entry<S>, Entry<S>] | null {
     const next = this.upNext;
     this.upNext = [];
     if (this.champion) {
@@ -268,7 +241,7 @@ export class ThisOrThatSession implements GameSession {
   private resultMessage(round: number, counts: [number, number]): string {
     const winner = this.winner;
     if (winner === null) return say.tie(round, counts[0]);
-    const name = entryText(this.entries![winner]);
+    const name = this.entries![winner].text;
     if (this.outcome === "TIEBREAK") return say.tiebreakWin(round, name);
     return say.win(round, name, percentages(counts)[winner]!, counts[winner]);
   }
@@ -276,7 +249,8 @@ export class ThisOrThatSession implements GameSession {
   // --- The overlay ------------------------------------------------------
 
   private subtitle(): string | null {
-    return this.deps.config.mode === "elimination" ? "ELIMINATION" : null;
+    const parts = [this.deps.lineup.theme, this.deps.config.mode === "elimination" ? "Elimination" : null];
+    return parts.filter(Boolean).join(" · ").toUpperCase() || null;
   }
 
   private enter(phase: ThisOrThatPhase, durationMs: number): void {
@@ -286,11 +260,12 @@ export class ThisOrThatSession implements GameSession {
     this.deps.screen.show(this.snapshot());
   }
 
-  private card(entry: Entry): ThisOrThatCard {
+  private card(entry: Entry<S>): ThisOrThatCard {
     const reigning = this.champion?.entry.key === entry.key ? this.champion : null;
     return {
       key: entry.key,
-      ...contestantLines(entry.contestant, entry.media?.displayName),
+      act: entry.act,
+      name: entry.name,
       mediaUrl: entry.media ? mediaUrl(entry.media.path) : null,
       mimeType: entry.media?.mimeType ?? null,
       crowned: reigning !== null,
@@ -328,7 +303,7 @@ export class ThisOrThatSession implements GameSession {
           ? {
               card: this.card(this.champion.entry),
               streak: this.champion.streak,
-              defeated: this.champion.defeated.map(entryText),
+              defeated: this.champion.defeated.map((e) => e.text),
             }
           : null,
       recap:
@@ -370,13 +345,13 @@ export class ThisOrThatSession implements GameSession {
 
   private record(startedAt: Date, outcome: RoundOutcome, counts: [number, number]): void {
     const entries = this.entries!;
-    const record: ThisOrThatRoundRecord = {
+    const record: ThisOrThatRound<S> = {
       gameId: this.gameId,
       number: this.round,
       startedAt,
       outcome,
       sides: entries.map((e, i) => ({
-        contestant: e.contestant,
+        subject: e.subject,
         mediaId: e.media?.id ?? null,
         votes: counts[i]!,
         isWinner: this.winner === i,
@@ -384,7 +359,7 @@ export class ThisOrThatSession implements GameSession {
       votes: this.box!.all(),
     };
     this.saves.push(
-      this.saveRound(record).catch((err: unknown) => {
+      this.deps.lineup.saveRound(record).catch((err: unknown) => {
         logger.error({ err, gameId: this.gameId, round: this.round }, "Failed to save a This or That round");
       }),
     );

@@ -217,6 +217,11 @@ model Act {
   debutDate   DateTime? @db.Date // null while pre-debut, or unknown
   disbandDate DateTime? @db.Date // null while active; for a solo act, when the solo career ended
 
+  // This act on Deezer, where This or That looks up song titles as a game
+  // starts; the songs themselves are never stored. Set by hand, because many
+  // artists there share a name. null leaves the act out of song games.
+  deezerArtistId Int?
+
   // A sub-unit is a group whose parent is the main group. Its members are
   // recorded in both, so "members of X" never has to walk the hierarchy.
   // Solo acts never have a parent: a solo career isn't a sub-unit.
@@ -533,8 +538,8 @@ model MediaSubmission {
 }
 
 // ---------------------------------------------------------------------------
-// Chat games run from the admin portal: This or That and, later, the song and
-// lyric games. One row per game played, one per round, and the votes cast.
+// Chat games run from the admin portal: This or That, with idols or songs, and
+// Guess the Idol. One row per game played, one per round, and the votes cast.
 // What's common to every game is in columns; what one game needs on top goes
 // in a table of its own (GameRoundIdol) or, for small extras, in data.
 //
@@ -545,6 +550,7 @@ model MediaSubmission {
 
 enum GameKind {
   THIS_OR_THAT_IDOL
+  THIS_OR_THAT_SONG
   GUESS_THE_IDOL
 }
 

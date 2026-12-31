@@ -4,9 +4,12 @@ import { logger } from "../logger.js";
 import { games, type StartResult } from "../core/games/gameManager.js";
 import { STREAM_VENUE } from "../core/games/types.js";
 import {
+  DEFAULT_SONGS_CONFIG,
   DEFAULT_THIS_OR_THAT_CONFIG,
+  songsConfigSchema,
   THIS_OR_THAT_LIMITS,
   thisOrThatConfigSchema,
+  type SongsConfig,
   type ThisOrThatConfig,
 } from "../core/games/thisOrThat/config.js";
 import {
@@ -25,6 +28,8 @@ import {
   loadContestants,
   type Contestant,
 } from "../core/games/thisOrThat/pool.js";
+import { loadSongActs, type SongAct } from "../core/games/thisOrThat/songPool.js";
+import type { SongRoundData } from "../core/games/thisOrThat/store.js";
 import { overlayBus } from "../core/overlay/bus.js";
 import { getSetting } from "../core/settings/settingsService.js";
 import { requireAdmin } from "./auth.js";
@@ -39,14 +44,13 @@ function back(flash: Flash): string {
 
 // Games that are planned but not built, so the page shows where they'll go.
 const COMING_SOON = [
-  { title: "This or That (songs)", about: "Two songs, chat picks one." },
   { title: "Guess the lyric", about: "A line from a song with a gap; first right answer wins." },
 ];
 
 interface ActChoice {
   id: string;
   name: string;
-  idols: number;
+  note: string; // after the name: how many idols it has, say
 }
 
 // Acts with at least one idol who can play, with how many, for the group
@@ -63,7 +67,7 @@ function actsInPool(pool: Contestant[]): ActChoice[] {
     byAct.set(c.actId, act);
   }
   return [...byAct.values()]
-    .map((a) => ({ id: a.id, name: a.name, idols: a.idols.size }))
+    .map((a) => ({ id: a.id, name: a.name, note: String(a.idols.size) }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
@@ -71,6 +75,12 @@ async function lastThisOrThat(): Promise<ThisOrThatConfig> {
   const stored = await getSetting("games.thisOrThat.lastConfig");
   const parsed = thisOrThatConfigSchema.safeParse(stored);
   return parsed.success ? parsed.data : DEFAULT_THIS_OR_THAT_CONFIG;
+}
+
+async function lastSongs(): Promise<SongsConfig> {
+  const stored = await getSetting("games.thisOrThatSongs.lastConfig");
+  const parsed = songsConfigSchema.safeParse(stored);
+  return parsed.success ? parsed.data : DEFAULT_SONGS_CONFIG;
 }
 
 async function lastGuessTheIdol(): Promise<GuessTheIdolConfig> {
@@ -106,7 +116,7 @@ function actFilter(acts: ActChoice[], actIds: string[], hint: string): SafeHtml 
         (a) =>
           html`<label class="check">
             <input type="checkbox" name="actIds" value="${a.id}" ${selected.has(a.id) ? html`checked` : ""} />
-            ${a.name} <span class="hint">${a.idols}</span>
+            ${a.name} <span class="hint">${a.note}</span>
           </label>`,
       )}
     </div>
@@ -118,6 +128,47 @@ function startButton(label: string, blocker: string | null): SafeHtml {
     <button type="submit" ${blocker ? html`disabled` : ""}>${label}</button>
     ${blocker ? html`<span class="bad">${blocker}</span>` : ""}
   </div>`;
+}
+
+// The options This or That has whatever is being voted on.
+function votingOptions(config: ThisOrThatConfig, noun: string): SafeHtml {
+  return html`<div class="row game-options">
+      <label>
+        Mode
+        <select name="mode">
+          <option value="normal" ${config.mode === "normal" ? html`selected` : ""}>
+            Normal: two new ${noun} a round
+          </option>
+          <option value="elimination" ${config.mode === "elimination" ? html`selected` : ""}>
+            Elimination: winner stays
+          </option>
+        </select>
+      </label>
+      ${numberField("rounds", THIS_OR_THAT_LIMITS.rounds, "Rounds", config.rounds)}
+      ${numberField(
+        "roundSeconds",
+        THIS_OR_THAT_LIMITS.roundSeconds,
+        "Voting time",
+        config.roundSeconds,
+        "seconds",
+      )}
+      ${numberField(
+        "pauseSeconds",
+        THIS_OR_THAT_LIMITS.pauseSeconds,
+        "Pause between rounds",
+        config.pauseSeconds,
+        "seconds",
+      )}
+    </div>
+    <label class="check">
+      <input
+        type="checkbox"
+        name="hidePercentages"
+        value="1"
+        ${config.hidePercentages ? html`checked` : ""}
+      />
+      Hide the vote split until each round ends (shows only how many have voted)
+    </label>`;
 }
 
 function thisOrThatForm(config: ThisOrThatConfig, pool: Contestant[], canStart: string | null): SafeHtml {
@@ -133,49 +184,38 @@ function thisOrThatForm(config: ThisOrThatConfig, pool: Contestant[], canStart: 
       elimination rounds before anyone appears twice. Add files on the Media page to grow the pool.
     </p>
     <form method="post" action="${PAGE}/this-or-that/start">
-      <div class="row game-options">
-        <label>
-          Mode
-          <select name="mode">
-            <option value="normal" ${config.mode === "normal" ? html`selected` : ""}>
-              Normal: two new idols a round
-            </option>
-            <option value="elimination" ${config.mode === "elimination" ? html`selected` : ""}>
-              Elimination: winner stays
-            </option>
-          </select>
-        </label>
-        ${numberField("rounds", THIS_OR_THAT_LIMITS.rounds, "Rounds", config.rounds)}
-        ${numberField(
-          "roundSeconds",
-          THIS_OR_THAT_LIMITS.roundSeconds,
-          "Voting time",
-          config.roundSeconds,
-          "seconds",
-        )}
-        ${numberField(
-          "pauseSeconds",
-          THIS_OR_THAT_LIMITS.pauseSeconds,
-          "Pause between rounds",
-          config.pauseSeconds,
-          "seconds",
-        )}
-      </div>
-      <label class="check">
-        <input
-          type="checkbox"
-          name="hidePercentages"
-          value="1"
-          ${config.hidePercentages ? html`checked` : ""}
-        />
-        Hide the vote split until each round ends (shows only how many have voted)
-      </label>
+      ${votingOptions(config, "idols")}
       ${actFilter(
         actsInPool(pool),
         config.actIds,
         'Tick none to use everyone. Ticking one group makes a "civil war" game.',
       )}
       ${startButton("Start This or That", canStart)}
+    </form>`;
+}
+
+function songsForm(config: SongsConfig, acts: SongAct[], canStart: string | null): SafeHtml {
+  const pictured = acts.filter((a) => a.pictures.length > 0).length;
+  return html`<p>
+      The same game with two songs, each shown with a picture of the act. Titles are looked up on Deezer as
+      the game starts, from each act's most played songs, so starting can take a few seconds.
+    </p>
+    <p class="hint">
+      ${acts.length} act${acts.length === 1 ? "" : "s"} can be looked up, and ${pictured} of them have an
+      image or clip.
+    </p>
+    <form method="post" action="${PAGE}/this-or-that-songs/start">
+      ${votingOptions(config, "songs")}
+      <label class="check">
+        <input type="checkbox" name="picturesOnly" value="1" ${config.picturesOnly ? html`checked` : ""} />
+        Only acts with a picture (otherwise some cards are just text)
+      </label>
+      ${actFilter(
+        acts.map((a) => ({ id: a.id, name: a.name, note: a.pictures.length > 0 ? "" : "no picture" })),
+        config.actIds,
+        "Tick none to use every act. Ticking one pits its songs against each other.",
+      )}
+      ${startButton("Start This or That (songs)", canStart)}
     </form>`;
 }
 
@@ -365,6 +405,24 @@ function thisOrThatResult(row: RecentRow, elimination: boolean): string {
   return best.count > 1 ? `Most wins: ${best.name} (${best.count})` : `${winners.length} winners`;
 }
 
+// Whose songs won a game of This or That with songs. Only the act is on
+// record, not the song.
+function songsResult(row: RecentRow, elimination: boolean, actNames: Map<string, string>): string {
+  const winners = row.rounds.flatMap((r) => songSides(r).filter((s) => s.isWinner));
+  const nameOf = (actId: string) => actNames.get(actId) ?? "a removed act";
+  const last = winners.at(-1);
+  if (!last) return "";
+  if (elimination) return `Champion: a song by ${nameOf(last.actId)}`;
+  const wins = new Map<string, number>();
+  for (const w of winners) wins.set(w.actId, (wins.get(w.actId) ?? 0) + 1);
+  const [actId, count] = [...wins].sort((a, b) => b[1] - a[1])[0]!;
+  return count > 1 ? `Most wins: ${nameOf(actId)} (${count})` : `${winners.length} winners`;
+}
+
+function songSides(round: RecentRow["rounds"][number]): SongRoundData["sides"] {
+  return (round.data as unknown as SongRoundData | null)?.sides ?? [];
+}
+
 // Who scored in a round of Guess the Idol. The game's first version kept one
 // winner's points and time, with who they were only in their vote.
 function guessScores(round: RecentRow["rounds"][number]): GuessRoundData["scores"] {
@@ -390,6 +448,12 @@ async function recentGames(): Promise<RecentGame[]> {
     select: { id: true, username: true },
   });
   const names = new Map(users.map((u) => [u.id, u.username]));
+  const songRounds = rows.filter((r) => r.kind === "THIS_OR_THAT_SONG").flatMap((r) => r.rounds);
+  const acts = await prisma.act.findMany({
+    where: { id: { in: songRounds.flatMap((r) => songSides(r).map((s) => s.actId)) } },
+    select: { id: true, name: true },
+  });
+  const actNames = new Map(acts.map((a) => [a.id, a.name]));
 
   return rows.map((row) => {
     const shared = {
@@ -416,11 +480,13 @@ async function recentGames(): Promise<RecentGame[]> {
     }
     const config = thisOrThatConfigSchema.safeParse(row.config).data;
     const elimination = config?.mode === "elimination";
+    const songs = row.kind === "THIS_OR_THAT_SONG";
+    const kinds = [songs && "songs", elimination && "elimination"].filter(Boolean);
     return {
       ...shared,
-      title: `This or That${elimination ? " (elimination)" : ""}`,
+      title: `This or That${kinds.length > 0 ? ` (${kinds.join(", ")})` : ""}`,
       planned: config?.rounds ?? row.rounds.length,
-      result: thisOrThatResult(row, elimination),
+      result: songs ? songsResult(row, elimination, actNames) : thisOrThatResult(row, elimination),
     };
   });
 }
@@ -458,14 +524,29 @@ function readActIds(ids: unknown): unknown[] {
   return Array.isArray(ids) ? ids : typeof ids === "string" ? [ids] : [];
 }
 
-function readThisOrThat(body: Record<string, unknown>) {
-  return thisOrThatConfigSchema.safeParse({
+function votingFields(body: Record<string, unknown>) {
+  return {
     mode: body.mode,
     rounds: Number(body.rounds),
     roundSeconds: Number(body.roundSeconds),
     pauseSeconds: Number(body.pauseSeconds),
     hidePercentages: body.hidePercentages === "1",
     actIds: readActIds(body.actIds),
+  };
+}
+
+function readThisOrThat(body: Record<string, unknown>) {
+  return thisOrThatConfigSchema.safeParse(votingFields(body));
+}
+
+function readSongs(body: Record<string, unknown>) {
+  return songsConfigSchema.safeParse({ ...votingFields(body), picturesOnly: body.picturesOnly === "1" });
+}
+
+function badThisOrThatOptions(): string {
+  const { rounds, roundSeconds, pauseSeconds } = THIS_OR_THAT_LIMITS;
+  return back({
+    err: `Check the options: ${rounds.min}–${rounds.max} rounds, ${roundSeconds.min}–${roundSeconds.max} seconds of voting, ${pauseSeconds.min}–${pauseSeconds.max} seconds between rounds.`,
   });
 }
 
@@ -501,9 +582,11 @@ async function startGame(title: string, start: () => Promise<StartResult>): Prom
 export function registerAdminGameRoutes(app: FastifyInstance): void {
   app.get<{ Querystring: Flash }>(PAGE, { preHandler: requireAdmin }, async (request, reply) => {
     const running = games.isRunning(STREAM_VENUE);
-    const [config, pool, guessConfig, pictures, recent] = await Promise.all([
+    const [config, pool, songsConfig, songActs, guessConfig, pictures, recent] = await Promise.all([
       lastThisOrThat(),
       loadContestants(),
+      lastSongs(),
+      loadSongActs(),
       lastGuessTheIdol(),
       loadPictures(),
       recentGames(),
@@ -515,12 +598,17 @@ export function registerAdminGameRoutes(app: FastifyInstance): void {
         : null;
     const thisOrThatBlocker =
       blocker ?? (distinctIdols(pool) < 2 ? "Needs at least two idols with an image or clip." : null);
+    const songsBlocker = blocker ?? (songActs.length === 0 ? "Needs an act with a Deezer artist ID." : null);
     const guessBlocker = blocker ?? (pictures.length === 0 ? "Needs an idol with an image or clip." : null);
 
     const body = html`${running ? livePanel() : ""}
       <section>
         <h2>This or That (idols)</h2>
         ${thisOrThatForm(config, pool, thisOrThatBlocker)}
+      </section>
+      <section>
+        <h2>This or That (songs)</h2>
+        ${songsForm(songsConfig, songActs, songsBlocker)}
       </section>
       <section>
         <h2>Guess the Idol</h2>
@@ -557,16 +645,23 @@ export function registerAdminGameRoutes(app: FastifyInstance): void {
     { preHandler: requireAdmin },
     async (request, reply) => {
       const parsed = readThisOrThat(request.body ?? {});
-      if (!parsed.success) {
-        const { rounds, roundSeconds, pauseSeconds } = THIS_OR_THAT_LIMITS;
-        return reply.redirect(
-          back({
-            err: `Check the options: ${rounds.min}–${rounds.max} rounds, ${roundSeconds.min}–${roundSeconds.max} seconds of voting, ${pauseSeconds.min}–${pauseSeconds.max} seconds between rounds.`,
-          }),
-        );
-      }
+      if (!parsed.success) return reply.redirect(badThisOrThatOptions());
       return reply.redirect(
         await startGame("This or That", () => games.startThisOrThat(parsed.data, request.admin!.login)),
+      );
+    },
+  );
+
+  app.post<{ Body: Record<string, unknown> }>(
+    `${PAGE}/this-or-that-songs/start`,
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const parsed = readSongs(request.body ?? {});
+      if (!parsed.success) return reply.redirect(badThisOrThatOptions());
+      return reply.redirect(
+        await startGame("This or That (songs)", () =>
+          games.startThisOrThatSongs(parsed.data, request.admin!.login),
+        ),
       );
     },
   );

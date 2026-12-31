@@ -57,6 +57,7 @@
       "kind": "GROUP",
       "name": "STELLAR",
       "nativeName": "스텔라",
+      "deezerArtistId": 123456789,
       "debutDate": "2020-05-01",
       "aliases": ["STLR"],
       "companies": [

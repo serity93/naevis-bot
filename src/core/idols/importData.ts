@@ -114,6 +114,8 @@ const actSchema = z
     debutDate: optionalDate,
     disbandDate: optionalDate,
     parent: slug.nullish(), // the main group's slug, for a sub-unit
+    // The number in the act's deezer.com/artist/ address, for song games.
+    deezerArtistId: z.number().int().positive().max(2_147_483_647).nullish(),
     aliases: z.array(text).optional(),
     companies: z.array(actCompanySchema).optional(),
     members: z.array(memberSchema).optional(),
@@ -415,6 +417,7 @@ async function writeActs(tx: Tx, acts: ImportFile["acts"], summary: ImportSummar
       nativeName: a.nativeName ?? null,
       debutDate: dateOrNull(a.debutDate),
       disbandDate: dateOrNull(a.disbandDate),
+      deezerArtistId: a.deezerArtistId ?? null,
       // Cleared here and set in pass 2, so an act turning SOLO never sits with
       // a stale parent long enough to trip the database's check.
       parentActId: null,

@@ -1,3 +1,4 @@
+import type { Client } from "discord.js";
 import type { FastifyInstance } from "fastify";
 import { config } from "../config.js";
 import { prisma } from "../db/client.js";
@@ -20,6 +21,7 @@ import type { TwitchBot } from "../twitch/client.js";
 import { twitchErrorMessage, type RedemptionStatus } from "../twitch/redemptions.js";
 import { requireAdmin } from "./auth.js";
 import { html, type SafeHtml } from "./html.js";
+import { registerAdminCommandRoutes } from "./adminCommands.js";
 import { registerAdminIdolRoutes } from "./adminIdols.js";
 import { registerAdminMediaRoutes } from "./adminMedia.js";
 import { registerAdminGameRoutes } from "./adminGames.js";
@@ -29,6 +31,7 @@ import { overlayUrl } from "./overlay.js";
 
 export interface AdminDeps {
   twitch: TwitchBot | null;
+  discord: Client | null;
   // The most recent media sync, including the one at startup, so the page can
   // show unmatched folders without rescanning on every load.
   lastSync: { at: Date; result: MediaSyncResult } | null;
@@ -389,5 +392,6 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
   registerAdminIdolRoutes(app);
   registerAdminMediaRoutes(app);
   registerAdminGameRoutes(app);
+  registerAdminCommandRoutes(app, deps);
   registerAdminSubmissionRoutes(app);
 }

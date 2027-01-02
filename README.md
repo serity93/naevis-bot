@@ -12,6 +12,10 @@ The bot connects and responds on both platforms: `ping`, `uptime`, `points`,
 and exposed on both Discord (as slash commands) and Twitch (as `!`-prefixed
 chat commands).
 
+**Custom commands** are added and edited while the bot runs, on the admin
+portal's Commands page, which can also switch the built-in commands off on
+either platform — see [Commands](#commands).
+
 **AI chat** lets the bot hold a short conversation in persona when it is
 @-mentioned or when someone replies to one of its messages, on either
 platform. Generation runs on a local [Ollama](https://ollama.com) server, so
@@ -208,7 +212,7 @@ prisma/
    or above its own.
 3. Enable the **Message Content** privileged intent under Bot → Privileged
    Gateway Intents. It is free to turn on while the bot is in fewer than 100
-   servers, and AI chat needs it: without it Discord blanks message content
+   servers, and AI chat and custom commands need it: without it Discord blanks message content
    everywhere except messages that directly mention the bot, so replying to
    the bot with the ping toggled off (one click in Discord's reply box)
    arrives empty and goes unanswered. Everything else works without it.
@@ -228,6 +232,7 @@ prisma/
 4. Make the bot's Twitch account a moderator in each of those channels
    (`/mod <bot account>` in chat). Watchtime points need this — Twitch only
    grants `moderator:read:chatters` to a moderator of the channel being read.
+   Follower-only custom commands need it too, for `moderator:read:followers`.
 5. Run the auth helper, logged in as the bot's Twitch account, to grant it a
    token and save it to `tokens/twitch.json`:
 
@@ -571,6 +576,47 @@ rarity you pick, and it's pullable at once. **Reject** deletes the file; the
 reason is kept for the record. Viewers aren't messaged either way. After
 updating, run
 `npm run discord:register` once so Discord knows the new commands.
+
+#### Commands
+
+The portal's **Commands** page manages what the bot answers to. Changes apply
+straight away, without a restart.
+
+**Built-in commands** can be switched off on Discord and Twitch separately. On
+Twitch a command that's off is ignored. On Discord it stays in the slash menu,
+because that list is registered ahead of time, but answers that it's turned
+off. `help` lists only what's on.
+
+**Custom commands** are a fixed response to a name, called with
+`TWITCH_COMMAND_PREFIX` (`!`) in Twitch chat and in Discord messages. They
+aren't slash commands on Discord. The bot replies to the message that called
+it. Each has:
+
+- A name and any number of aliases up to 20. Each is unique, ignoring case, and
+  can't be the name of a built-in Twitch command.
+- A response of up to 500 characters, which is one Twitch message. Twitch shows
+  line breaks as spaces.
+- Who can use it. Each level includes the ones above it:
+
+  | Level      | Twitch                         | Discord                                                    |
+  | ---------- | ------------------------------ | ---------------------------------------------------------- |
+  | Streamer   | The broadcaster                | The server's owner                                         |
+  | Moderator  | Moderators and lead moderators | Whoever has the moderator role picked on the Commands page |
+  | VIP        | VIPs                           | Whoever has the VIP role picked there                      |
+  | Subscriber | Subscribers and founders       | Whoever has the subscriber role picked there               |
+  | Follower   | Followers                      | Every member, since Discord has nothing like following     |
+  | Everyone   | Everyone                       | Everyone                                                   |
+
+- A per-user and a global cooldown, in seconds. Twitch and Discord count
+  separately, and a restart clears them. The streamer is never on cooldown, and
+  their uses don't start one for anyone else.
+
+Someone who isn't allowed to use a command, or is on cooldown, gets no answer.
+
+Recognising followers on Twitch needs the bot account's token to carry
+`moderator:read:followers`. A token from before custom commands existed
+doesn't, so re-run `npm run twitch:auth` as the bot account and restart. Until
+then follower commands answer only to subscribers and up.
 
 For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`
 works without Tailscale: add `http://localhost:8080/auth/callback` as a

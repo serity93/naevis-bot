@@ -640,3 +640,57 @@ model GameVote {
   @@unique([roundId, userId])
   @@index([userId])
 }
+
+// ---------------------------------------------------------------------------
+// Chat commands, managed on the admin portal's Commands page.
+// ---------------------------------------------------------------------------
+
+// A built-in command that's switched off on one platform. Built-in commands
+// live in code and are on by default, so only the exceptions are stored, and a
+// command added later needs no row.
+model DisabledCommand {
+  platform   Platform
+  name       String
+  disabledAt DateTime @default(now())
+
+  @@id([platform, name])
+}
+
+// Who may use a custom command, lowest first. Each level includes the ones
+// after it. How they map to each platform is in src/twitch/customCommands.ts
+// and src/discord/customCommands.ts.
+enum CommandLevel {
+  EVERYONE
+  FOLLOWER
+  SUBSCRIBER
+  VIP
+  MODERATOR
+  STREAMER
+}
+
+// A command added at runtime: a fixed response, called with the command prefix
+// on both platforms.
+model CustomCommand {
+  id                    String       @id @default(cuid())
+  enabled               Boolean      @default(true)
+  response              String
+  level                 CommandLevel @default(EVERYONE)
+  userCooldownSeconds   Int
+  globalCooldownSeconds Int
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  names CustomCommandName[]
+}
+
+// What a custom command answers to: its name at position 0, then its aliases.
+// A table of its own so the primary key keeps every name and alias unique
+// across all commands.
+model CustomCommandName {
+  name      String        @id // lowercase, without the prefix
+  commandId String
+  command   CustomCommand @relation(fields: [commandId], references: [id], onDelete: Cascade)
+  position  Int
+
+  @@unique([commandId, position])
+}

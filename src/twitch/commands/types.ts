@@ -3,6 +3,8 @@ export interface TwitchCommandContext {
   userId: string;
   userName: string;
   args: string[];
+  // Looks a user up by login, or null when there's nobody by that name.
+  findUser(login: string): Promise<{ id: string; displayName: string } | null>;
   reply(text: string): Promise<void>;
 }
 

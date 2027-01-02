@@ -6,6 +6,7 @@ import { prisma } from "./db/client.js";
 import { initAiChat } from "./core/ai/chatService.js";
 import { config } from "./config.js";
 import { startWebServer, type WebServer } from "./web/server.js";
+import { commandStore } from "./core/commands/commandStore.js";
 import { games } from "./core/games/gameManager.js";
 
 let watchtimeTracker: WatchtimeTracker | null = null;
@@ -18,6 +19,12 @@ async function main() {
   // Before anything can start a new game.
   await games.recoverInterrupted().catch((err: unknown) => {
     logger.error({ err }, "Failed to tidy up games cut off by a restart");
+  });
+
+  // Before the bots, so a command that's switched off is off from the first
+  // message.
+  await commandStore.load().catch((err: unknown) => {
+    logger.error({ err }, "Failed to load command settings, custom commands are off");
   });
 
   const results = await Promise.allSettled([startDiscordBot(), startTwitchBot()]);
@@ -41,7 +48,10 @@ async function main() {
   // failure (a port already in use, say) stays its own: chat keeps working.
   if (config.WEB_ENABLED) {
     try {
-      webServer = await startWebServer(twitchBot);
+      webServer = await startWebServer(
+        twitchBot,
+        discordResult.status === "fulfilled" ? discordResult.value : null,
+      );
     } catch (err) {
       logger.error({ err }, "Web server failed to start");
     }

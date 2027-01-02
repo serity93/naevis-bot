@@ -4,10 +4,18 @@
 //                                 which is what watchtime points are counted
 //                                 from. Twitch only honours it if the bot
 //                                 account is a moderator in that channel.
+// moderator:read:followers     -> check whether someone follows the channel,
+//                                 for follower-only custom commands. Also
+//                                 needs the bot to be a moderator there.
 //
 // Moderation scopes (timeouts, bans, message deletion) will be added here
 // once that functionality is built.
-export const TWITCH_SCOPES = ["chat:read", "chat:edit", "moderator:read:chatters"];
+export const TWITCH_SCOPES = [
+  "chat:read",
+  "chat:edit",
+  "moderator:read:chatters",
+  "moderator:read:followers",
+];
 
 // Scopes requested for the streamer's own token, saved separately with
 // `npm run twitch:auth -- --broadcaster`. Only the broadcaster can grant these.

@@ -10,6 +10,7 @@ import {
   idolcrushCommand,
   sharedCommands,
 } from "../../core/commands/shared.js";
+import { commandStore } from "../../core/commands/commandStore.js";
 import type { CommandContext } from "../../core/commands/types.js";
 
 function toContext(interaction: Parameters<DiscordCommand["execute"]>[0]): CommandContext {
@@ -77,9 +78,25 @@ export const idolcrush: DiscordCommand = {
 export const help: DiscordCommand = {
   data: new SlashCommandBuilder().setName("help").setDescription("List available commands."),
   async execute(interaction) {
-    const names = [...sharedCommands.map((c) => c.name), "link", "bias", "biaslist", "sharedbiases", "help"];
+    const names = [
+      ...sharedCommands.map((c) => c.name),
+      "link",
+      "bias",
+      "biaslist",
+      "sharedbiases",
+      "help",
+    ].filter((name) => commandStore.isBuiltInEnabled("discord", name));
     await interaction.reply(`Available commands: ${names.map((n) => `\`/${n}\``).join(", ")}`);
   },
 };
 
-export const basicCommands: DiscordCommand[] = [ping, uptime, points, naevisbot, forget, idol, idolcrush, help];
+export const basicCommands: DiscordCommand[] = [
+  ping,
+  uptime,
+  points,
+  naevisbot,
+  forget,
+  idol,
+  idolcrush,
+  help,
+];

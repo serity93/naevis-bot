@@ -582,3 +582,105 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* --- Commands ------------------------------------------------------------- */
+
+input.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border-radius: 10px;
+  appearance: none;
+  background: var(--line);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+input.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s;
+}
+
+input.switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input.switch:checked::before {
+  background: var(--on-accent);
+  transform: translateX(16px);
+}
+
+input.switch:disabled {
+  opacity: 0.5;
+}
+
+table.commands {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+table.commands th,
+table.commands td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+table.commands th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+table.commands .response {
+  max-width: 420px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+table.commands .nowrap,
+table.commands .actions {
+  white-space: nowrap;
+}
+
+table.commands .actions form {
+  display: inline;
+  margin-left: 12px;
+}
+
+button.delete {
+  color: var(--bad);
+}
+
+.command-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.command-form label.check {
+  align-self: start;
+}
+
+textarea {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}

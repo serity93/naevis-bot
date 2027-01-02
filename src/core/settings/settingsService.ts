@@ -5,6 +5,10 @@ import type { NameScrambleConfig } from "../games/nameScramble/config.js";
 import type { SongsConfig, ThisOrThatConfig } from "../games/thisOrThat/config.js";
 import type { RarityWeights } from "../idols/rarity.js";
 
+// The roles that count as moderator, VIP and subscriber for custom commands,
+// per Discord server id.
+export type DiscordCommandRoles = Record<string, { moderator?: string; vip?: string; subscriber?: string }>;
+
 // Every runtime setting and the shape of its value. A key is added here
 // before it's used anywhere, so a typo is a type error rather than a setting
 // that silently never loads.
@@ -25,6 +29,8 @@ export interface SettingValues {
   "games.guessTheIdol.lastConfig": GuessTheIdolConfig;
   // The same for Name Scramble, or DEFAULT_NAME_SCRAMBLE_CONFIG.
   "games.nameScramble.lastConfig": NameScrambleConfig;
+  // Unset means no roles are picked anywhere.
+  "commands.discordRoles": DiscordCommandRoles;
 }
 
 export type SettingKey = keyof SettingValues;

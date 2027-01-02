@@ -167,7 +167,7 @@ Not built yet, on purpose:
 ```
 src/
   core/            platform-agnostic logic: shared commands, user tracking, points, watchtime accrual, account linking, reaction-role and auto-role storage
-  core/games/      chat games: the game manager, vote counting, and each game (This or That, Guess the Idol)
+  core/games/      chat games: the game manager, vote counting, and each game (This or That, Guess the Idol, Name Scramble)
   core/songs/      song titles, looked up on Deezer when a game needs them
   discord/reactionRoles/  reaction-role setup panel, publishing, and reaction handling
   discord/autoRole.ts     assigns the auto role once a new member is past screening and onboarding
@@ -580,9 +580,9 @@ redirect URI too.
 
 Chat games run on the stream overlay and are started from the admin portal's
 **Games** page. They need the overlay and portal from the previous section,
-and Twitch chat connected. Only one game runs at a time. There are three,
-**This or That (idols)**, **This or That (songs)** and **Guess the Idol**;
-Guess the lyric is planned.
+and Twitch chat connected. Only one game runs at a time. There are four,
+**This or That (idols)**, **This or That (songs)**, **Guess the Idol** and
+**Name Scramble**; Guess the lyric is planned.
 
 **This or That.** Two random idols appear side by side, each with a random
 image or clip of theirs, and chat votes by typing `1` or `2`. Each viewer has
@@ -709,6 +709,39 @@ Every idol is equally likely however many files they have, and nobody repeats
 until everyone has come up. A file's custom display name is ignored here: the
 answer is always the idol's real name.
 
+**Name Scramble.** A group's or idol's name with its letters jumbled up. The
+first viewer to type it right in chat wins the round and a point, which ends the
+round: the letters go back in order and a picture is revealed in the same card.
+If nobody gets it in time, the answer is shown anyway.
+
+- **Names**: the group and idol together, only the group, or only the idol.
+  With both, a soloist is just their own name. Solo acts don't come up when it's
+  only the group.
+- **Normal** scrambles the group and the idol separately, a line for each, with
+  spaces left where they are: LE SSERAFIM Chaewon could be `SF REMIESLA` and
+  `NWOCEHA`. **Hard** scrambles all the letters together, with no spaces. Symbols
+  and numbers are scrambled like letters, so IZ*ONE could be `N*EZIO`. It's all in
+  capitals so that a capital doesn't give away the first letter.
+- **What's a guess**: a message that is only the answer. Case, accents, spaces and
+  punctuation don't matter, and the group can go before or after the idol, but
+  both are needed when both are scrambled. Aliases and Korean names don't count,
+  since they don't fit the letters. Another real name that does fit is right too:
+  Mia for Mai.
+- **Pictures**: for a group, a random member's in that group, or in another act
+  when the group has none. For an idol, theirs in any act. For both, theirs in
+  that act. By default only names with a picture come up; **Pictures** can be set
+  to let every name in the database come up, some with nothing to reveal.
+- **Left out**: names that can't be rearranged, like J on her own.
+- **Stream delay**: as in Guess the Idol, guesses are still taken for 3 seconds
+  after "Time's up!". The bot never puts the letters in chat, where they'd arrive
+  before the stream shows them.
+
+It ends on the same leaderboard as Guess the Idol, with ties going to whoever took
+less time over their wins in all. The start form also sets the number of rounds
+(1–50), the time for each (5–180 seconds, 30 by default), the pause on each answer
+(3–30 seconds, 6 by default) and **Only these groups**, and shows how many names
+fit the options. Nobody repeats until everyone has come up.
+
 **While a game is on**, bias pulls wait instead of being drawn over it: the
 redeemer is told `... it'll be revealed after the game!`, and the pulls play
 in order once the game ends. A game starts only after any pull already on the
@@ -719,8 +752,8 @@ for a few seconds and tells chat. If the bot restarts mid-game, the overlay
 clears and the game is recorded as aborted. Reloading the OBS source mid-game
 is fine: it redraws the current screen.
 
-**Records.** Every game and round, the idols (or whose songs) in it and each vote, or each scoring
-guess and its points in Guess the Idol, are saved (`Game`, `GameRound`, `GameRoundIdol`, `GameVote`),
+**Records.** Every game and round, the idols (or whose songs, or which name) in it and each vote, or
+each scoring guess and its points in Guess the Idol and Name Scramble, are saved (`Game`, `GameRound`, `GameRoundIdol`, `GameVote`),
 ready for win rates or leaderboards later. The Games page lists the last 10
 games. Playing doesn't earn bot points yet.
 

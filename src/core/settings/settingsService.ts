@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db/client.js";
 import type { GuessTheIdolConfig } from "../games/guessTheIdol/config.js";
+import type { NameScrambleConfig } from "../games/nameScramble/config.js";
 import type { SongsConfig, ThisOrThatConfig } from "../games/thisOrThat/config.js";
 import type { RarityWeights } from "../idols/rarity.js";
 
@@ -22,6 +23,8 @@ export interface SettingValues {
   "games.thisOrThatSongs.lastConfig": SongsConfig;
   // The same for Guess the Idol, or DEFAULT_GUESS_THE_IDOL_CONFIG.
   "games.guessTheIdol.lastConfig": GuessTheIdolConfig;
+  // The same for Name Scramble, or DEFAULT_NAME_SCRAMBLE_CONFIG.
+  "games.nameScramble.lastConfig": NameScrambleConfig;
 }
 
 export type SettingKey = keyof SettingValues;

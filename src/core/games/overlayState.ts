@@ -106,7 +106,41 @@ export interface GuessTheIdolOverlayState {
   preload: string[];
 }
 
-export type GameOverlayState = ThisOrThatOverlayState | GuessTheIdolOverlayState;
+export type NameScramblePhase = "intro" | "guessing" | "timesup" | "result" | "gameover" | "stopped";
+
+export interface NameScrambleOverlayState {
+  kind: "nameScramble";
+  gameId: string;
+  // Goes up with every snapshot of this game.
+  seq: number;
+  phase: NameScramblePhase;
+  title: string;
+  subtitle: string | null;
+  // What's being unscrambled, for the instructions.
+  names: "group" | "idol" | "both";
+  round: number;
+  totalRounds: number;
+  // As in This or That.
+  endsAt: number;
+  phaseMs: number;
+  serverNow: number;
+  // The jumbled letters, a line for each part of the name, or a single line in
+  // hard mode. Null outside a round.
+  scrambled: string[] | null;
+  // The rest are null until the result. The name as it's written, a line for
+  // each part.
+  answer: string[] | null;
+  // Null then too when there's no picture to go with it.
+  picture: { url: string; mimeType: string } | null;
+  // Null then too when nobody got it.
+  winner: { name: string; points: number } | null;
+  // Game over: as in Guess the Idol.
+  leaderboard: GuessTheIdolOverlayState["leaderboard"];
+  // Files this round or the next will reveal, to load ahead of time.
+  preload: string[];
+}
+
+export type GameOverlayState = ThisOrThatOverlayState | GuessTheIdolOverlayState | NameScrambleOverlayState;
 
 // The running tally, sent several times a second while voting is open. Small
 // so it can be. votes and percents are null while they're hidden.

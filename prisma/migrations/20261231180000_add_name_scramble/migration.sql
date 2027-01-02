@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "GameKind" ADD VALUE 'NAME_SCRAMBLE';

@@ -4,8 +4,8 @@ import type { ChatMessage } from "@twurple/chat";
 import { logger } from "../logger.js";
 import { commandStore, type CustomCommand } from "../core/commands/commandStore.js";
 import { meetsLevel } from "../core/commands/customCommand.js";
-
-export const FOLLOWERS_SCOPE = "moderator:read:followers";
+import { respondTo } from "../core/commands/respond.js";
+import { FOLLOWERS_SCOPE, TwitchAudience } from "./audience.js";
 
 // Unfollowing is rare, so a yes is kept a while. A no is kept only briefly,
 // because the usual next step is to follow and try again.
@@ -24,10 +24,18 @@ function badgeLevel({ userInfo }: ChatMessage): CommandLevel {
   return "EVERYONE";
 }
 
+interface TwitchCommandCall {
+  channel: string; // login name, no leading "#"
+  args: string[];
+  msg: ChatMessage;
+  reply: (text: string) => Promise<void>;
+}
+
 export class TwitchCustomCommands {
   // Without the scope nobody can be recognised as a follower, and follower
   // commands answer only to subscribers and up.
   readonly canCheckFollowers: boolean;
+  readonly audience: TwitchAudience;
   private readonly followers = new Map<string, { follows: boolean; until: number }>();
 
   constructor(
@@ -35,11 +43,12 @@ export class TwitchCustomCommands {
     private readonly botUserId: string,
     grantedScopes: string[],
   ) {
+    this.audience = new TwitchAudience(apiClient, botUserId, grantedScopes);
     this.canCheckFollowers = grantedScopes.includes(FOLLOWERS_SCOPE);
     if (!this.canCheckFollowers) {
       logger.warn(
         { scope: FOLLOWERS_SCOPE },
-        'Twitch token was issued without the followers scope, so follower-only custom commands answer only to subscribers and up. Re-run "npm run twitch:auth" to grant it.',
+        'Twitch token was issued without the followers scope, so follower-only custom commands answer only to subscribers and up, and {follower} picks from recent chatters. Re-run "npm run twitch:auth" to grant it.',
       );
     }
   }
@@ -47,7 +56,7 @@ export class TwitchCustomCommands {
   // Someone below the command's level, or still on cooldown, gets no answer,
   // so chat isn't filled with refusals. The streamer has no cooldown, and
   // doesn't start one for others.
-  async run(command: CustomCommand, msg: ChatMessage, reply: (text: string) => Promise<void>): Promise<void> {
+  async run(command: CustomCommand, { channel, args, msg, reply }: TwitchCommandCall): Promise<void> {
     if (!(await this.allowed(command.level, msg))) return;
     if (
       !msg.userInfo.isBroadcaster &&
@@ -55,8 +64,17 @@ export class TwitchCustomCommands {
     ) {
       return;
     }
+    const response = await respondTo(command, {
+      platform: "twitch",
+      channelId: channel,
+      userId: msg.userInfo.userId,
+      userName: msg.userInfo.displayName,
+      args,
+      viewers: () => this.audience.viewers(channel),
+      followers: () => this.audience.followers(channel),
+    });
     // A Twitch message is a single line.
-    await reply(command.response.replace(/\s*\n\s*/g, " "));
+    if (response) await reply(response.replace(/\s*\n\s*/g, " "));
   }
 
   private async allowed(level: CommandLevel, msg: ChatMessage): Promise<boolean> {

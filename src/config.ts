@@ -13,6 +13,13 @@ const envObject = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  // Online members, for the {viewer} token on Discord. Needs the Presence
+  // privileged intent, with the same catch as auto role: Discord refuses the
+  // login until it's granted in the Developer Portal.
+  DISCORD_PRESENCE_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 
   TWITCH_CLIENT_ID: z.string().min(1),
   TWITCH_CLIENT_SECRET: z.string().min(1),

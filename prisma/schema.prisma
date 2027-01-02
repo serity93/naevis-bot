@@ -668,8 +668,8 @@ enum CommandLevel {
   STREAMER
 }
 
-// A command added at runtime: a fixed response, called with the command prefix
-// on both platforms.
+// A command added at runtime, called with the command prefix on both platforms.
+// The response can hold tokens such as {user}; see src/core/commands/tokens.ts.
 model CustomCommand {
   id                    String       @id @default(cuid())
   enabled               Boolean      @default(true)
@@ -677,6 +677,8 @@ model CustomCommand {
   level                 CommandLevel @default(EVERYONE)
   userCooldownSeconds   Int
   globalCooldownSeconds Int
+  // Times it has answered, on both platforms. Shown by the {count} token.
+  uses                  Int          @default(0)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 

@@ -1,4 +1,5 @@
 import type { CommandLevel } from "@prisma/client";
+import { fixedLength, parseTemplate } from "./tokens.js";
 import type { Platform } from "./types.js";
 
 // The rules for custom commands, the ones added at runtime: how a message is
@@ -34,6 +35,9 @@ export const CUSTOM_COMMAND_LIMITS = {
   // One Twitch message. Discord allows more, but the response is the same on
   // both.
   responseLength: 500,
+  // As written, tokens included: a long {pick:…} list still makes a short reply.
+  templateLength: 2000,
+  uses: 1_000_000_000,
   cooldownSeconds: 24 * 60 * 60,
 } as const;
 
@@ -119,8 +123,16 @@ export function parseCustomCommand(
   // Browsers send a textarea's line breaks as \r\n, which would count double.
   const response = input.response.replace(/\r\n?/g, "\n").trim();
   if (!response) problems.push("Write a response.");
-  else if (response.length > limits.responseLength) {
-    problems.push(`The response can be at most ${limits.responseLength} characters, one Twitch message.`);
+  else if (response.length > limits.templateLength) {
+    problems.push(`The response can be at most ${limits.templateLength} characters, tokens included.`);
+  } else {
+    const template = parseTemplate(response);
+    problems.push(...template.problems);
+    if (fixedLength(template.nodes) > limits.responseLength) {
+      problems.push(
+        `The response can be at most ${limits.responseLength} characters besides its tokens, one Twitch message.`,
+      );
+    }
   }
 
   const level = input.level;

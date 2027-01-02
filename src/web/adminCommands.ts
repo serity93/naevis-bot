@@ -12,6 +12,8 @@ import {
   type CustomCommandFields,
   type CustomCommandInput,
 } from "../core/commands/customCommand.js";
+import { fillResponse, findGroupProblems } from "../core/commands/respond.js";
+import { parseTemplate, TOKEN_GROUPS, usesToken } from "../core/commands/tokens.js";
 import type { Platform } from "../core/commands/types.js";
 import type { DiscordCommandRoles } from "../core/settings/settingsService.js";
 import { allDiscordCommands, allDiscordMessageCommands } from "../discord/registry.js";
@@ -165,7 +167,7 @@ function customSection(deps: AdminDeps): SafeHtml {
   const needsFollowers =
     deps.twitch !== null &&
     !deps.twitch.customCommands.canCheckFollowers &&
-    commands.some((c) => c.level === "FOLLOWER");
+    commands.some((c) => c.level === "FOLLOWER" || usesToken(parseTemplate(c.response).nodes, "follower"));
   return html`<section>
     <div class="row">
       <h2>Custom commands</h2>
@@ -179,8 +181,9 @@ function customSection(deps: AdminDeps): SafeHtml {
     ${
       needsFollowers
         ? html`<p class="bad">
-            The bot can't see who follows on Twitch yet, so follower commands only work for subscribers and up
-            there. Re-run <code>npm run twitch:auth</code> as the bot account, then restart the bot.
+            The bot can't see who follows on Twitch yet. Until it can, follower commands only work for
+            subscribers and up there, and <code>{follower}</code> picks from recent chatters. Re-run
+            <code>npm run twitch:auth</code> as the bot account, then restart the bot.
           </p>`
         : ""
     }
@@ -229,6 +232,64 @@ function readInput(body: Record<string, unknown> | null): CustomCommandInput {
     userCooldownSeconds: field("userCooldownSeconds"),
     globalCooldownSeconds: field("globalCooldownSeconds"),
   };
+}
+
+// The tokens a response can hold. Clicking one adds it to the response, and
+// Preview fills in the response as typed, both by admin-commands.js.
+function tokenHelp(): SafeHtml {
+  return html`<details class="tokens" open>
+    <summary>Tokens</summary>
+    <p class="hint">
+      Replaced each time the command is used. Click one to add it. Most can go inside another, like
+      <code>{1:{user}}</code>, and random ones are rolled separately each time they appear.
+    </p>
+    ${TOKEN_GROUPS.map(
+      (group) =>
+        html`<h3>${group.title}</h3>
+          <dl>
+            ${group.tokens.map(
+            (t) =>
+              html`<dt><button type="button" class="token" data-insert="${t.insert}">${t.insert}</button></dt>
+                <dd>${t.description}</dd>`,
+          )}
+          </dl>`,
+    )}
+  </details>`;
+}
+
+function previewBox(existing: CustomCommand | null): SafeHtml {
+  return html`<div class="preview" data-id="${existing?.id ?? ""}">
+    <div class="row">
+      <button type="button" class="secondary" id="preview">Preview</button>
+      <label class="inline">
+        as if you typed
+        <input id="preview-typed" placeholder="text after the command" autocomplete="off" />
+      </label>
+    </div>
+    <p id="preview-result" role="status" hidden></p>
+  </div>`;
+}
+
+function usesForm(c: CustomCommand): SafeHtml {
+  return html`<section>
+    <h2>Times used</h2>
+    <form method="post" action="${PAGE}/custom/${c.id}/uses" class="row">
+      <input
+        name="uses"
+        type="number"
+        min="0"
+        max="${CUSTOM_COMMAND_LIMITS.uses}"
+        step="1"
+        value="${c.uses}"
+        required
+        aria-label="Times used"
+      />
+      <button type="submit" class="secondary">Set</button>
+      <span class="hint">
+        What <code>{count}</code> counts on from. The next use shows one more than this.
+      </span>
+    </form>
+  </section>`;
 }
 
 // The add and edit page. After a refused save it's drawn again with what was
@@ -297,12 +358,13 @@ function sendEditor(
         </label>
         <label>
           Response
-          <textarea name="response" rows="4" maxlength="${limits.responseLength}" required>
+          <textarea name="response" rows="4" maxlength="${limits.templateLength}" required>
 ${values.response}</textarea>
           <span class="hint">
-            Up to ${limits.responseLength} characters. Twitch shows line breaks as spaces.
+            Replies are cut at ${limits.responseLength} characters. Twitch shows line breaks as spaces.
           </span>
         </label>
+        ${previewBox(existing)} ${tokenHelp()}
         <label>
           Who can use it
           <select name="level">
@@ -328,7 +390,8 @@ ${values.response}</textarea>
         </div>
       </form>
     </section>
-    ${existing ? deleteForm(existing, "danger") : ""}`;
+    ${existing ? html`${usesForm(existing)} ${deleteForm(existing, "danger")}` : ""}
+    <script src="/static/admin-commands.js"></script>`;
   return reply
     .code(problems.length > 0 ? 400 : 200)
     .type("text/html")
@@ -439,6 +502,8 @@ export function registerAdminCommandRoutes(app: FastifyInstance, deps: AdminDeps
     `${PAGE}/custom/:id`,
     { preHandler: requireAdmin },
     async (request, reply) => {
+      // For an up-to-date count of uses.
+      await commandStore.load();
       const command = commandStore.getCustom(request.params.id);
       if (!command) return reply.redirect(back({ err: gone }));
       return sendEditor(request, reply, command, toInput(command));
@@ -457,12 +522,65 @@ export function registerAdminCommandRoutes(app: FastifyInstance, deps: AdminDeps
       const input = readInput(request.body);
       const parsed = parseCustomCommand(input, PREFIX, reservedNames);
       if (!parsed.ok) return sendEditor(request, reply, existing, input, parsed.problems);
+      const groupProblems = await findGroupProblems(parsed.fields.response);
+      if (groupProblems.length > 0) return sendEditor(request, reply, existing, input, groupProblems);
       const saved = await commandStore.saveCustom(existing?.id ?? null, parsed.fields);
       if (!saved.ok) return sendEditor(request, reply, existing, input, saved.problems);
 
-      const { name } = saved.command;
+      const { name } = parsed.fields;
       logger.info({ command: name, by: request.admin!.login }, "Saved a custom command");
       return reply.redirect(back({ msg: `${existing ? "Saved" : "Added"} ${PREFIX}${name}.` }));
+    },
+  );
+
+  // Fills in a response that may not be saved yet, as if the admin had used the
+  // command in the stream's chat. Called by admin-commands.js.
+  app.post<{ Body: { response?: unknown; typed?: unknown; id?: unknown } | null }>(
+    `${PAGE}/preview`,
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const { response, typed, id } = request.body ?? {};
+      if (typeof response !== "string" || typeof typed !== "string") {
+        return reply.code(400).send({ error: "Nothing to preview." });
+      }
+      if (response.length > CUSTOM_COMMAND_LIMITS.templateLength) {
+        return reply.code(400).send({ error: "That response is too long." });
+      }
+      const problems = [...parseTemplate(response).problems, ...(await findGroupProblems(response))];
+      if (problems.length > 0) return reply.code(400).send({ error: problems.join(" ") });
+      const existing = typeof id === "string" ? commandStore.getCustom(id) : null;
+      const channel = config.TWITCH_CHANNELS[0]!;
+      const text = await fillResponse(
+        response,
+        existing?.id ?? "new",
+        {
+          platform: "twitch",
+          channelId: channel,
+          userId: request.admin!.userId,
+          userName: request.admin!.login,
+          args: typed.split(/\s+/).filter(Boolean),
+          viewers: () => deps.twitch?.customCommands.audience.viewers(channel) ?? [],
+          followers: () => deps.twitch?.customCommands.audience.followers(channel) ?? [],
+        },
+        async () => (existing?.uses ?? 0) + 1,
+      );
+      return reply.send({ text });
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { uses?: unknown } | null }>(
+    `${PAGE}/custom/:id/uses`,
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const { id } = request.params;
+      const typed = request.body?.uses;
+      const uses = typeof typed === "string" && /^\d+$/.test(typed) ? Number(typed) : NaN;
+      if (!(uses <= CUSTOM_COMMAND_LIMITS.uses)) {
+        return reply.redirect(back({ err: "Times used must be a whole number." }));
+      }
+      if (!(await commandStore.setUses(id, uses))) return reply.redirect(back({ err: gone }));
+      const name = commandStore.getCustom(id)?.name ?? "";
+      return reply.redirect(back({ msg: `${PREFIX}${name} now counts on from ${uses}.` }));
     },
   );
 

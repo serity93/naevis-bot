@@ -221,6 +221,9 @@ prisma/
    member-update events with it, and refuses the bot's login if the env var
    is on but the intent isn't. Auto role also needs **Manage Roles**, with the
    bot's role above the one it hands out.
+   For the `{viewer}` token to pick online members, enable **Presence
+   Intent** and set `DISCORD_PRESENCE_ENABLED=true`, in that order, for the
+   same reason.
 4. Copy the bot token and application (client) ID into `.env`.
 
 ### 2. Twitch application
@@ -587,15 +590,15 @@ Twitch a command that's off is ignored. On Discord it stays in the slash menu,
 because that list is registered ahead of time, but answers that it's turned
 off. `help` lists only what's on.
 
-**Custom commands** are a fixed response to a name, called with
+**Custom commands** are a response to a name, called with
 `TWITCH_COMMAND_PREFIX` (`!`) in Twitch chat and in Discord messages. They
 aren't slash commands on Discord. The bot replies to the message that called
 it. Each has:
 
 - A name and any number of aliases up to 20. Each is unique, ignoring case, and
   can't be the name of a built-in Twitch command.
-- A response of up to 500 characters, which is one Twitch message. Twitch shows
-  line breaks as spaces.
+- A response, which can hold [tokens](#tokens). Replies are cut at 500
+  characters, one Twitch message. Twitch shows line breaks as spaces.
 - Who can use it. Each level includes the ones above it:
 
   | Level      | Twitch                         | Discord                                                    |
@@ -617,6 +620,78 @@ Recognising followers on Twitch needs the bot account's token to carry
 `moderator:read:followers`. A token from before custom commands existed
 doesn't, so re-run `npm run twitch:auth` as the bot account and restart. Until
 then follower commands answer only to subscribers and up.
+
+##### Tokens
+
+Tokens in a response are replaced each time the command is used. The editor
+lists them, adds one on a click, and has a **Preview** button.
+
+**People**
+
+| Token        | Becomes                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `{user}`     | The sender's display name (server nickname on Discord)                                           |
+| `{chatter}`  | Someone else who chatted in the channel in the last 30 minutes, or the sender if nobody has      |
+| `{viewer}`   | Someone else connected to the stream's chat, lurkers included. On Discord, a member who's online |
+| `{follower}` | A random follower, out of the latest 10,000. On Discord, a random server member                  |
+
+**What they typed**
+
+| Token          | Becomes                                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `{1}` to `{9}` | The words typed after the command. The highest number in the response takes all the rest, so a lone `{1}` is everything |
+| `{1:everyone}` | The same, with a fallback for when nothing was typed                                                                    |
+
+**Idols and groups**
+
+| Token                       | Becomes                                                                  |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `{idol}`                    | A random idol                                                            |
+| `{idol:aespa}`              | A random current member of one group, or a past one if nobody is current |
+| `{bias}`, `{bias:fallback}` | A random idol from the sender's bias list, which needs linked accounts   |
+| `{group}`                   | A random group or sub-unit, disbanded ones included                      |
+| `{groupidol}`               | A random group and idol pair, worded like `!idol`                        |
+
+**Random**
+
+| Token                      | Becomes                                                        |
+| -------------------------- | -------------------------------------------------------------- |
+| `{number}`, `{number:1,6}` | A random whole number, both ends included. 0 to 100 by default |
+| `{pick:pizza, ramen}`      | A random item from the list                                    |
+| `{daily:{idol}}`           | Whatever is inside, but the same all day for each person       |
+
+**Stats**
+
+| Token      | Becomes                                                                               |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `{count}`  | Times the command has been used, on both platforms together. Can be set in the editor |
+| `{points}` | The sender's points on that platform                                                  |
+| `{uptime}` | How long the stream has been live, or "offline"                                       |
+
+People are always shown as a plain name, never as a mention, so these tokens
+don't ping anyone. `{viewer}` and `{follower}` leave out bots, and fall back to a
+recent chatter when the list can't be read or has nobody else on it:
+
+- `{viewer}` on Discord needs the Presence intent, see step 3 under
+  [Discord application](#1-discord-application).
+- `{follower}` on Discord needs the Server Members intent, like auto role.
+- On Twitch both need the bot to be a moderator, and `{follower}` needs the same
+  permission as follower-only commands. Followers and server members are read
+  again every 30 minutes, viewers every minute.
+
+Tokens can go inside each other: `{1:{user}}`, `{pick:{idol}, {group}}`, or
+`{idol:{1}}` to let the viewer name the group (any idol if the bot doesn't know
+it). Random tokens roll separately each time they appear, and `{idol} and
+{idol}` is two different idols. A mistyped token or group is refused on saving.
+
+What viewers type is only ever text. Tokens in it aren't replaced, links become
+`[link]`, nobody is pinged on Discord, and a reply can't start with a `/`, `!`
+or `.` they typed, since the bot's messages carry its moderator powers. It can
+still make the bot repeat words, so consider a higher level for commands with
+`{1}`.
+
+`{daily:…}` changes at midnight in the bot's time zone, which is UTC under
+Docker Compose unless `TZ` is set.
 
 For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`
 works without Tailscale: add `http://localhost:8080/auth/callback` as a

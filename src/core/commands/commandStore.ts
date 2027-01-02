@@ -6,9 +6,10 @@ import type { Platform } from "./types.js";
 
 export interface CustomCommand extends CustomCommandFields {
   id: string;
+  uses: number; // as of the last load
 }
 
-export type SaveResult = { ok: true; command: CustomCommand } | { ok: false; problems: string[] };
+export type SaveResult = { ok: true } | { ok: false; problems: string[] };
 
 // Which built-in commands are switched off, and the custom commands. The
 // database is the record; a copy is kept in memory because every chat message
@@ -88,16 +89,33 @@ class CommandStore {
       }
 
       const create = names.map((n, position) => ({ name: n, position }));
-      const row = id
-        ? await prisma.customCommand.update({
-            where: { id },
-            data: { ...data, names: { deleteMany: {}, create } },
-          })
-        : await prisma.customCommand.create({ data: { ...data, names: { create } } });
-      return { id: row.id };
+      if (id) {
+        await prisma.customCommand.update({
+          where: { id },
+          data: { ...data, names: { deleteMany: {}, create } },
+        });
+      } else await prisma.customCommand.create({ data: { ...data, names: { create } } });
+      return { problems: [] };
     });
-    if (saved.problems) return { ok: false, problems: saved.problems };
-    return { ok: true, command: { id: saved.id, ...fields } };
+    return saved.problems.length > 0 ? { ok: false, problems: saved.problems } : { ok: true };
+  }
+
+  // Adds one use, and gives the new total. Outside the queue, since nothing
+  // kept in memory depends on it.
+  async countUse(id: string): Promise<number> {
+    const { uses } = await prisma.customCommand.update({
+      where: { id },
+      data: { uses: { increment: 1 } },
+      select: { uses: true },
+    });
+    return uses;
+  }
+
+  setUses(id: string, uses: number): Promise<boolean> {
+    return this.serial(async () => {
+      const { count } = await prisma.customCommand.updateMany({ where: { id }, data: { uses } });
+      return count > 0;
+    });
   }
 
   // False when the command no longer exists.
@@ -148,6 +166,7 @@ class CommandStore {
           level: row.level,
           userCooldownSeconds: row.userCooldownSeconds,
           globalCooldownSeconds: row.globalCooldownSeconds,
+          uses: row.uses,
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));

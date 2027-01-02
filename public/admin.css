@@ -684,3 +684,46 @@ textarea {
   font: inherit;
   resize: vertical;
 }
+
+.preview p {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+details.tokens summary {
+  cursor: pointer;
+}
+
+details.tokens dl {
+  display: grid;
+  /* A fixed width, so the groups line up with each other. */
+  grid-template-columns: 265px 1fr;
+  gap: 6px 14px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 13px;
+}
+
+details.tokens dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+button.token {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  details.tokens dl {
+    grid-template-columns: 1fr;
+  }
+}

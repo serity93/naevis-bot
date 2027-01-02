@@ -1,0 +1,447 @@
+import { createHash } from "node:crypto";
+import { stripInvisible } from "../games/chatText.js";
+import type { BiasPick } from "../biases/format.js";
+import { formatPull } from "../idols/pullService.js";
+import {
+  resolveTarget,
+  type IdolIndex,
+  type IndexAct,
+  type IndexMember,
+} from "../submissions/resolveIdol.js";
+
+// Tokens in a custom command's response: "{user}", or "{number:1,6}" with
+// parameters. They're replaced each time the command is used. Parameters can
+// hold tokens themselves, as in "{1:{user}}".
+
+// The tokens as the command editor lists them. insert is what a click adds.
+export const TOKEN_GROUPS: readonly {
+  title: string;
+  tokens: readonly { insert: string; description: string }[];
+}[] = [
+  {
+    title: "People",
+    tokens: [
+      { insert: "{user}", description: "Who used the command." },
+      { insert: "{chatter}", description: "Someone else who chatted here in the last 30 minutes." },
+      {
+        insert: "{viewer}",
+        description: "Someone else watching the stream, lurkers included. On Discord, a member who's online.",
+      },
+      { insert: "{follower}", description: "A random follower. On Discord, a random server member." },
+    ],
+  },
+  {
+    title: "What they typed",
+    tokens: [
+      {
+        insert: "{1}",
+        description:
+          "What they typed after the command. Add {2}, {3} and so on for separate words; the highest number takes all the rest.",
+      },
+      { insert: "{1:everyone}", description: "The same, with something to use when they typed nothing." },
+    ],
+  },
+  {
+    title: "Idols and groups",
+    tokens: [
+      { insert: "{idol}", description: "A random idol." },
+      {
+        insert: "{idol:aespa}",
+        description: "A random current member of one group. {idol:{1}} lets the viewer name the group.",
+      },
+      {
+        insert: "{bias}",
+        description: "A random idol from the user's own bias list. {bias:{idol}} falls back to any idol.",
+      },
+      { insert: "{group}", description: "A random group or sub-unit." },
+      { insert: "{groupidol}", description: "A random group and one of its idols, like aespa Karina." },
+    ],
+  },
+  {
+    title: "Random",
+    tokens: [
+      { insert: "{number}", description: "A random whole number from 0 to 100." },
+      { insert: "{number:1,6}", description: "A random whole number between two others, both included." },
+      {
+        insert: "{pick:pizza, ramen, tteokbokki}",
+        description: "A random item from the list. {pick:{1}} picks from a list the viewer types.",
+      },
+      {
+        insert: "{daily:{idol}}",
+        description: "Whatever is inside, but the same all day for each person.",
+      },
+    ],
+  },
+  {
+    title: "Stats",
+    tokens: [
+      { insert: "{count}", description: "How many times the command has been used, this time included." },
+      { insert: "{points}", description: "The user's points." },
+      { insert: "{uptime}", description: 'How long the stream has been live, or "offline".' },
+    ],
+  },
+];
+
+interface TokenNode {
+  name: string;
+  params: TemplateNode[][];
+}
+export type TemplateNode = string | TokenNode;
+
+export interface Template {
+  nodes: TemplateNode[];
+  problems: string[];
+}
+
+// How each token takes its parameters: not at all, as one piece of text, or as
+// a list separated by commas.
+const PARAMS: Record<string, "none" | "text" | "list"> = {
+  user: "none",
+  idol: "text",
+  group: "none",
+  groupidol: "none",
+  number: "list",
+  pick: "list",
+  bias: "text",
+  daily: "text",
+  chatter: "none",
+  viewer: "none",
+  follower: "none",
+  count: "none",
+  points: "none",
+  uptime: "none",
+};
+
+// Picked from people who come and go.
+const PEOPLE = ["chatter", "viewer", "follower"];
+
+const isTyped = (name: string) => /^\d+$/.test(name);
+const INTEGER = /^-?\d{1,15}$/;
+const DEFAULT_RANGE = [0, 100] as const;
+
+// The text of a parameter without tokens in it, or null if it has some.
+function plainText(nodes: TemplateNode[]): string | null {
+  return nodes.every((n) => typeof n === "string") ? nodes.join("").trim() : null;
+}
+
+function allTokens(nodes: TemplateNode[]): TokenNode[] {
+  return nodes.flatMap((n) => (typeof n === "string" ? [] : [n, ...n.params.flatMap(allTokens)]));
+}
+
+// Reads a response. Anything wrong is listed in problems and left in place as
+// plain text, so a response can always be shown.
+export function parseTemplate(text: string): Template {
+  const problems = new Set<string>();
+  let pos = 0;
+
+  // Reads up to the end, or inside a token, up to the brace that closes it or
+  // the comma that ends the parameter.
+  function read(inToken: boolean, commas: boolean): TemplateNode[] {
+    const nodes: TemplateNode[] = [];
+    let literal = "";
+    let openBraces = 0; // ordinary ones, which aren't a token's
+    while (pos < text.length) {
+      const ch = text[pos]!;
+      if (inToken && openBraces === 0 && (ch === "}" || (commas && ch === ","))) break;
+      if (ch === "{") {
+        const node = readToken();
+        if (node !== null) {
+          if (typeof node === "string") literal += node;
+          else {
+            if (literal) nodes.push(literal);
+            literal = "";
+            nodes.push(node);
+          }
+          continue;
+        }
+        openBraces++;
+      } else if (ch === "}" && openBraces > 0) openBraces--;
+      literal += ch;
+      pos++;
+    }
+    if (literal) nodes.push(literal);
+    return nodes;
+  }
+
+  // The token starting here, its own text when it's faulty, or null when the
+  // brace isn't the start of one.
+  function readToken(): TemplateNode | null {
+    const start = pos;
+    const opening = /\{\s*([a-z]+|\d+)\s*([:}]?)/iy;
+    opening.lastIndex = pos;
+    const match = opening.exec(text);
+    if (!match) return null;
+    const name = match[1]!.toLowerCase();
+    const known = isTyped(name) || Object.hasOwn(PARAMS, name);
+    if (!match[2] && !known) return null;
+
+    const style = isTyped(name) ? "text" : (PARAMS[name] ?? "text");
+    const params: TemplateNode[][] = [];
+    let closed = match[2] === "}";
+    pos = opening.lastIndex;
+    if (match[2] === ":") {
+      do {
+        params.push(read(true, style === "list"));
+        closed = text[pos] === "}";
+        pos++;
+      } while (!closed && pos < text.length);
+      pos = Math.min(pos, text.length);
+    }
+    const raw = text.slice(start, pos);
+    const problem = closed
+      ? known
+        ? checkToken(name, params, style)
+        : `{${name}} isn't a token.`
+      : `{${name} is missing its closing }.`;
+    if (!problem) return { name, params };
+    problems.add(problem);
+    return raw;
+  }
+
+  const nodes = read(false, false);
+  return { nodes, problems: [...problems] };
+}
+
+function checkToken(name: string, params: TemplateNode[][], style: "none" | "text" | "list"): string | null {
+  const blank = params.some((p) => plainText(p) === "");
+  if (isTyped(name)) {
+    return Number(name) >= 1 && Number(name) <= 9 ? null : "Typed words are numbered from {1} to {9}.";
+  }
+  if (style === "none" && params.length > 0) return `{${name}} doesn't take anything after it.`;
+  if (name === "number" && params.length > 0) {
+    const bounds = params.map(plainText);
+    if (bounds.length !== 2 || bounds.some((b) => b !== null && !INTEGER.test(b))) {
+      return "{number} takes two whole numbers, like {number:1,6}.";
+    }
+    const [low, high] = bounds;
+    if (low && high && Number(low) > Number(high)) return "{number} needs the lower number first.";
+  }
+  if (name === "pick") {
+    if (params.length === 0) return "{pick} needs a list, like {pick:pizza, ramen}.";
+    if (blank) return "{pick} has an empty item in its list.";
+  }
+  if (name === "idol" && blank) return "{idol:} needs a group, like {idol:aespa}.";
+  if (name === "daily") {
+    if (params.length === 0 || blank) return "{daily} needs something inside, like {daily:{idol}}.";
+    const person = params.flatMap(allTokens).find((t) => PEOPLE.includes(t.name));
+    if (person) {
+      return `{${person.name}} can't go inside {daily}, because who's around changes through the day.`;
+    }
+  }
+  return null;
+}
+
+// How much of a response is always there, whatever its tokens turn into.
+export function fixedLength(nodes: TemplateNode[]): number {
+  return nodes.reduce((sum, n) => sum + (typeof n === "string" ? n.length : 0), 0);
+}
+
+export function usesToken(nodes: TemplateNode[], name: string): boolean {
+  return allTokens(nodes).some((t) => t.name === name);
+}
+
+// Groups written into "{idol:…}" that match nothing. Viewers' own are looked up
+// as they're typed, so those aren't checked.
+export function unknownGroups(nodes: TemplateNode[], index: IdolIndex): string[] {
+  return allTokens(nodes)
+    .filter((t) => t.name === "idol" && t.params[0])
+    .map((t) => plainText(t.params[0]!))
+    .filter((name): name is string => name !== null && findMembers(index, name) === null);
+}
+
+// A group's current members, or everyone who was in it if none are. Null when
+// no act goes by that name.
+function findMembers(index: IdolIndex, name: string): IndexMember[] | null {
+  const found = resolveTarget(index, name, null);
+  if (found.kind === "match") return [found.target.member];
+  if (found.kind === "choose") return found.options.map((o) => o.member);
+  if (found.kind !== "needIdol" || found.act.members.length === 0) return null;
+  const current = found.act.members.filter((m) => m.current);
+  return current.length > 0 ? current : found.act.members;
+}
+
+// Where the values come from. Functions, so nothing is looked up for a token
+// that isn't there.
+export interface TokenSources {
+  user: string;
+  args: readonly string[]; // the words typed after the command
+  random(): number; // from 0 up to 1
+  idols(): Promise<IdolIndex>;
+  biases(): Promise<BiasPick[]>;
+  // Names of other people: who chatted recently, who's watching, who follows.
+  chatters(): string[];
+  viewers(): Promise<string[]>;
+  followers(): Promise<string[]>;
+  count(): Promise<number>;
+  points(): Promise<number>;
+  uptime(): Promise<string>;
+  // The same for one person, in one command, all day.
+  dailySeed(): Promise<string>;
+  // Applied to names, so that one like "IZ*ONE" can't turn into formatting.
+  escape?(name: string): string;
+}
+
+const LINK = /(?:https?:\/\/|www\.)\S+|(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?:[:/?#]\S*)?/giu;
+
+// A stream of numbers from 0 up to 1 that's always the same for one seed.
+function seededRandom(seed: string): () => number {
+  let n = 0;
+  return () => createHash("sha256").update(`${seed}:${n++}`).digest().readUInt32BE(0) / 2 ** 32;
+}
+
+interface Scope {
+  random(): number;
+  // What has come up already, so "{idol} and {idol}" is two different idols.
+  used: Set<string>;
+}
+
+// Fills in a response. What viewers type goes in as plain text: tokens in it
+// aren't replaced and links are taken out, since the bot may be a moderator
+// whose messages skip Twitch's own filters. The result is cut to maxLength, and
+// is empty when there's nothing to say.
+export async function renderTemplate(
+  nodes: TemplateNode[],
+  sources: TokenSources,
+  maxLength: number,
+): Promise<string> {
+  const escape = sources.escape ?? ((s: string) => s);
+  const tokens = allTokens(nodes);
+  const dailies = tokens.filter((t) => t.name === "daily");
+  const lastTyped = Math.max(0, ...tokens.filter((t) => isTyped(t.name)).map((t) => Number(t.name)));
+  // Some chat apps add an invisible "word" so the same message can be sent twice.
+  const args = sources.args.filter((w) => stripInvisible(w) !== "").map((w) => w.replace(LINK, "[link]"));
+  const typedPieces = new Set<string>();
+  const dailyUsed = new Set<string>();
+
+  function choose<T>(pool: readonly T[], key: (item: T) => string, scope: Scope): T | undefined {
+    const fresh = pool.filter((item) => !scope.used.has(key(item)));
+    // In a fixed order, so {daily} finds the same one behind the same number.
+    const from = [...(fresh.length > 0 ? fresh : pool)].sort((a, b) => (key(a) < key(b) ? -1 : 1));
+    const item = from[Math.floor(scope.random() * from.length)];
+    if (item !== undefined) scope.used.add(key(item));
+    return item;
+  }
+
+  async function fill(parts: TemplateNode[], scope: Scope): Promise<string> {
+    let out = "";
+    // In order rather than all at once, so what's been used is known.
+    for (const part of parts) out += typeof part === "string" ? part : await value(part, scope);
+    return out;
+  }
+  const param = async (token: TokenNode, i: number, scope: Scope) =>
+    token.params[i] ? (await fill(token.params[i], scope)).trim() : "";
+
+  function chooseIdol(pool: readonly IndexMember[], scope: Scope): string {
+    const people = [...new Map(pool.map((m) => [m.idolId, m])).values()];
+    const idol = choose(people, (m) => `idol:${m.idolId}`, scope);
+    return idol ? escape(idol.stageName) : "no one";
+  }
+
+  // Always a name as plain text, never a mention, so nobody is pinged.
+  function choosePerson(names: readonly string[], scope: Scope): string {
+    return escape(choose(names, (name) => `person:${name}`, scope) ?? sources.user);
+  }
+
+  async function value(token: TokenNode, scope: Scope): Promise<string> {
+    if (isTyped(token.name)) {
+      const n = Number(token.name);
+      const typed = n === lastTyped ? args.slice(n - 1).join(" ") : (args[n - 1] ?? "");
+      if (!typed) return param(token, 0, scope);
+      typedPieces.add(typed);
+      return typed;
+    }
+
+    switch (token.name) {
+      case "user":
+        return escape(sources.user);
+      case "idol": {
+        const index = await sources.idols();
+        const group = await param(token, 0, scope);
+        // A viewer's group that isn't known means any idol will do.
+        const members = group ? findMembers(index, group) : null;
+        return chooseIdol(members ?? index.acts.flatMap((a) => a.members), scope);
+      }
+      case "group": {
+        const groups = (await sources.idols()).acts.filter((a) => a.kind === "GROUP");
+        const act = choose(groups, (a) => `group:${a.id}`, scope);
+        return act ? escape(act.name) : "no one";
+      }
+      case "groupidol": {
+        const pairs = (await sources.idols()).acts.flatMap((act) =>
+          act.members.map((member) => ({ act, member })),
+        );
+        const pair = choose(pairs, (p) => `pair:${p.act.id}:${p.member.idolId}`, scope);
+        return pair ? escape(pairLabel(pair.act, pair.member)) : "no one";
+      }
+      case "number": {
+        const [low, high] = await Promise.all(
+          DEFAULT_RANGE.map(async (fallback, i) => {
+            const text = await param(token, i, scope);
+            return INTEGER.test(text) ? Number(text) : fallback;
+          }),
+        );
+        // Only out of order when a bound came from a token.
+        const [min, max] = [Math.min(low!, high!), Math.max(low!, high!)];
+        return String(min + Math.floor(scope.random() * (max - min + 1)));
+      }
+      case "pick": {
+        if (token.params.length > 1) {
+          return param(token, Math.floor(scope.random() * token.params.length), scope);
+        }
+        // A single item may turn out to be a list, as with {pick:{1}}.
+        const items = (await param(token, 0, scope)).split(",").map((s) => s.trim());
+        const filled = items.filter(Boolean);
+        const item = filled[Math.floor(scope.random() * filled.length)] ?? "";
+        if (item) typedPieces.add(item);
+        return item;
+      }
+      case "bias": {
+        const [picks, index] = await Promise.all([sources.biases(), sources.idols()]);
+        const byId = new Map(index.acts.flatMap((a) => a.members).map((m) => [m.idolId, m]));
+        const pool = picks.map((p) => byId.get(p.idolId)).filter((m) => m !== undefined);
+        if (pool.length > 0) return chooseIdol(pool, scope);
+        return (await param(token, 0, scope)) || "no one yet";
+      }
+      case "daily": {
+        const seed = `${await sources.dailySeed()}:${dailies.indexOf(token)}`;
+        // Kept apart from the other tokens, whose picks differ every time.
+        return param(token, 0, { random: seededRandom(seed), used: dailyUsed });
+      }
+      case "chatter":
+        return choosePerson(sources.chatters(), scope);
+      case "viewer":
+        return choosePerson(await sources.viewers(), scope);
+      case "follower":
+        return choosePerson(await sources.followers(), scope);
+      case "count":
+        return String(await sources.count());
+      case "points":
+        return String(await sources.points());
+      case "uptime":
+        return sources.uptime();
+      default:
+        return "";
+    }
+  }
+
+  let result = (await fill(nodes, { random: sources.random, used: new Set() })).trim();
+  // A message that starts with what someone typed could otherwise be a command
+  // to Twitch or another bot, sent with this bot's moderator powers.
+  if ([...typedPieces].some((typed) => result.startsWith(typed))) {
+    result = result.replace(/^[\s!/.]+/, "");
+  }
+  const characters = [...result];
+  if (result.length <= maxLength) return result;
+  while (characters.join("").length > maxLength - 1) characters.pop();
+  return `${characters.join("").trimEnd()}…`;
+}
+
+function pairLabel(act: IndexAct, member: IndexMember): string {
+  return formatPull({
+    idolId: member.idolId,
+    actId: act.id,
+    idolStageName: member.stageName,
+    actName: act.name,
+    actKind: act.kind,
+  });
+}

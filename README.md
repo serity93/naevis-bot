@@ -624,7 +624,7 @@ then follower commands answer only to subscribers and up.
 ##### Tokens
 
 Tokens in a response are replaced each time the command is used. The editor
-lists them, adds one on a click, and has a **Preview** button.
+lists them, adds one on a click, and has tips and a **Preview** button.
 
 **People**
 

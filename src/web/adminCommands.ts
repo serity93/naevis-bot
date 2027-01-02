@@ -235,14 +235,70 @@ function readInput(body: Record<string, unknown> | null): CustomCommandInput {
   };
 }
 
+// What the token list doesn't say by itself. Closed to start with, and above the
+// list, so it's seen without getting in the way.
+function commandTips(): SafeHtml {
+  const tips: [title: string, tip: SafeHtml][] = [
+    [
+      "Use the same pick again",
+      html`Random tokens are rolled separately each time they appear. Add a number to reuse one:
+        <code>{idol#1}</code> is the same idol everywhere in the message, and <code>{idol#2}</code> is a
+        different one, as long as there are enough to pick from. Numbers go from 1 to 9 and work on
+        <code>{idol}</code>, <code>{bias}</code>, <code>{group}</code>, <code>{groupidol}</code>,
+        <code>{chatter}</code>, <code>{viewer}</code> and <code>{follower}</code>.
+        <span class="example">{viewer#1} challenges {viewer#2} to a dance battle. {viewer#1} wins!</span>`,
+    ],
+    [
+      "Give a fallback",
+      html`Some tokens can come up empty, so you can say what to use instead. <code>{1:everyone}</code> is for
+        when nothing was typed, <code>{bias:{idol}}</code> for someone without biases, and
+        <code>{ai:a silly gift|a hug}</code>, with a <code>|</code>, for when the AI has no answer.
+        <span class="example">{user} hugs {1:everyone}</span>`,
+    ],
+    [
+      "Put tokens inside tokens",
+      html`Anything after the <code>:</code> can be a token too, such as a fallback, a list item or a group.
+        <span class="example">{user} hugs {1:{chatter}}</span>
+        <span class="example">Today you're {daily:{pick:{idol}'s manager, a {group} trainee}}</span>
+        <span class="example">{idol:{group#1}} is your favorite in {group#1}</span>`,
+    ],
+    [
+      "Use what people type",
+      html`<code>{1}</code> alone is everything after the command. With more than one, each is a word and the
+        highest takes the rest: in <code>${PREFIX}give Winter a big hug</code>, <code>{1}</code> is Winter and
+        <code>{2}</code> is "a big hug". Links become [link]. The bot repeats whatever it's given, so consider
+        who can use the command. <span class="example">{user} gives {1:{chatter}} {2:a hug}</span>`,
+    ],
+    [
+      "Ask the AI",
+      html`It sees the rest of the message, so its words fit in. Ask for something short and specific, like "a
+        cozy gift for a cold day". It can be told about idols and groups, but not about viewers or what they
+        typed. If it hasn't been used for a while, the first answer can take up to 20 seconds.
+        <span class="example">{idol#1} gifts you {ai:a gift {idol#1} might give|a hug}!</span>`,
+    ],
+    [
+      "What gets sent",
+      html`The bot replies to whoever used the command. Names never ping anyone. If the message comes out
+      empty, nothing is sent. Someone who can't use the command, or is on cooldown, gets no answer.`,
+    ],
+  ];
+  return html`<details class="help">
+    <summary>Tips for writing commands</summary>
+    ${tips.map(
+      ([title, tip]) =>
+        html`<h3>${title}</h3>
+          <p>${tip}</p>`,
+    )}
+  </details>`;
+}
+
 // The tokens a response can hold. Clicking one adds it to the response, and
 // Preview fills in the response as typed, both by admin-commands.js.
 function tokenHelp(): SafeHtml {
-  return html`<details class="tokens" open>
+  return html`<details class="help tokens" open>
     <summary>Tokens</summary>
     <p class="hint">
-      Replaced each time the command is used. Click one to add it. Most can go inside another, like
-      <code>{1:{user}}</code>, and random ones are rolled separately each time they appear.
+      Replaced each time the command is used. Click one to add it. The tips above show how to combine them.
     </p>
     ${
       aiAvailable()
@@ -372,7 +428,7 @@ ${values.response}</textarea>
             Replies are cut at ${limits.responseLength} characters. Twitch shows line breaks as spaces.
           </span>
         </label>
-        ${previewBox(existing)} ${tokenHelp()}
+        ${previewBox(existing)} ${commandTips()} ${tokenHelp()}
         <label>
           Who can use it
           <select name="level">

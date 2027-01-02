@@ -5,12 +5,15 @@ import { logger } from "../logger.js";
 import { recordMessageActivity } from "../core/activity/activityService.js";
 import { createTwitchAuthProvider } from "./authProvider.js";
 import { startWatchtimeTracking, type WatchtimeTracker } from "./watchtime.js";
-import { basicCommands } from "./commands/basic.js";
-import { linkCommands } from "./commands/link.js";
-import { createBiasCommands } from "./commands/bias.js";
-import type { TwitchCommand } from "./commands/types.js";
+import { TwitchCustomCommands } from "./customCommands.js";
+import { twitchCommandMap } from "./registry.js";
 import { maybeHandleTwitchAiChat } from "./aiChat.js";
 import { RedemptionController } from "./redemptions.js";
+import { commandStore } from "../core/commands/commandStore.js";
+import { parseCommandText } from "../core/commands/customCommand.js";
+import { chatterChannel } from "../core/commands/respond.js";
+import { noteChatter } from "../core/activity/recentChatters.js";
+import { attachStreamStatus } from "../core/stream/streamStatus.js";
 import { games } from "../core/games/gameManager.js";
 import { STREAM_VENUE } from "../core/games/types.js";
 
@@ -18,6 +21,7 @@ export interface TwitchBot {
   chatClient: ChatClient;
   watchtime: WatchtimeTracker | null;
   redemptions: RedemptionController;
+  customCommands: TwitchCustomCommands;
 }
 
 export async function startTwitchBot(): Promise<TwitchBot> {
@@ -25,12 +29,11 @@ export async function startTwitchBot(): Promise<TwitchBot> {
     await createTwitchAuthProvider();
 
   // Hoisted above the message handler because AI chat needs the bot's own
-  // login to notice when it is being addressed, !biaslist resolves tagged
+  // login to notice when it is being addressed, commands look up tagged
   // users through it, and watchtime needs the same client further down.
   const apiClient = new ApiClient({ authProvider });
 
-  const commands: TwitchCommand[] = [...basicCommands, ...linkCommands, ...createBiasCommands(apiClient)];
-  const commandMap = new Map(commands.map((c) => [c.name, c]));
+  const customCommands = new TwitchCustomCommands(apiClient, botUserId, scopes);
 
   // Resolved once here rather than added to config, so it can't drift from
   // the token actually in use. Failing to resolve it turns off AI chat on
@@ -49,6 +52,10 @@ export async function startTwitchBot(): Promise<TwitchBot> {
   let redemptions: RedemptionController | null = null;
   const streamChannel = () => (redemptions?.streamChannel() ?? config.TWITCH_CHANNELS[0]!).toLowerCase();
 
+  attachStreamStatus(
+    async () => (await apiClient.streams.getStreamByUserName(streamChannel()))?.startDate ?? null,
+  );
+
   chatClient.onConnect(() => {
     logger.info({ channels: config.TWITCH_CHANNELS }, "Twitch chat client connected");
   });
@@ -58,9 +65,15 @@ export async function startTwitchBot(): Promise<TwitchBot> {
       logger.error({ err }, "Failed to record Twitch message activity");
     });
 
+    const channelName = channel.replace(/^#/, "");
+    // The watchtime ignore list is the other bots in the channel.
+    if (!config.TWITCH_WATCHTIME_IGNORED_USERS.includes(msg.userInfo.userName)) {
+      noteChatter(chatterChannel("twitch", channelName), msg.userInfo.userId, msg.userInfo.displayName);
+    }
+
     // A vote or a right guess in a game on stream is taken by the game and goes no further.
     if (
-      channel.replace(/^#/, "").toLowerCase() === streamChannel() &&
+      channelName.toLowerCase() === streamChannel() &&
       games.handleChat(
         STREAM_VENUE,
         { platform: "twitch", externalId: msg.userInfo.userId, displayName: msg.userInfo.displayName },
@@ -81,24 +94,33 @@ export async function startTwitchBot(): Promise<TwitchBot> {
       );
     }
 
-    if (!text.startsWith(config.TWITCH_COMMAND_PREFIX)) return;
-    const [rawName, ...args] = text.slice(config.TWITCH_COMMAND_PREFIX.length).trim().split(/\s+/);
-    const name = rawName?.toLowerCase();
-    if (!name) return;
-
-    const command = commandMap.get(name);
-    if (!command) return;
+    const parsed = parseCommandText(text, config.TWITCH_COMMAND_PREFIX);
+    if (!parsed) return;
+    const { name, args } = parsed;
 
     const reply = async (replyText: string) => {
       await chatClient.say(channel, replyText, { replyTo: msg.id });
     };
 
+    // A built-in command that's switched off is ignored, like any word that
+    // isn't a command.
+    const builtIn = commandStore.isBuiltInEnabled("twitch", name) ? twitchCommandMap.get(name) : undefined;
+    if (!builtIn) {
+      const custom = commandStore.findCustom(name);
+      if (!custom) return;
+      await customCommands.run(custom, { channel: channelName, args, msg, reply }).catch((err: unknown) => {
+        logger.error({ err, command: name }, "Error running a custom command on Twitch");
+      });
+      return;
+    }
+
     try {
-      await command.run({
-        channel: channel.replace(/^#/, ""),
+      await builtIn.run({
+        channel: channelName,
         userId: msg.userInfo.userId,
         userName: msg.userInfo.displayName,
         args,
+        findUser: (login) => apiClient.users.getUserByName(login),
         reply,
       });
     } catch (err) {
@@ -135,5 +157,5 @@ export async function startTwitchBot(): Promise<TwitchBot> {
     },
   });
 
-  return { chatClient, watchtime, redemptions: controller };
+  return { chatClient, watchtime, redemptions: controller, customCommands };
 }

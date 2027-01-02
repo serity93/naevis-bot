@@ -22,6 +22,7 @@ const NAV = [
   { key: "media", label: "Media", href: "/admin/media" },
   { key: "submissions", label: "Submissions", href: "/admin/submissions" },
   { key: "games", label: "Games", href: "/admin/games" },
+  { key: "commands", label: "Commands", href: "/admin/commands" },
 ] as const;
 
 export type NavKey = (typeof NAV)[number]["key"];

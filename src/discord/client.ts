@@ -4,6 +4,10 @@ import { logger } from "../logger.js";
 import { recordMessageActivity } from "../core/activity/activityService.js";
 import { discordCommandMap, discordMessageCommandMap } from "./registry.js";
 import { maybeHandleAiChat } from "./aiChat.js";
+import { findCustomCommand, runCustomCommand } from "./customCommands.js";
+import { chatterChannel } from "../core/commands/respond.js";
+import { noteChatter } from "../core/activity/recentChatters.js";
+import { commandStore } from "../core/commands/commandStore.js";
 import { CUSTOM_ID_PREFIX, handleReactionRoleInteraction } from "./reactionRoles/panel.js";
 import { handleReactionChange } from "./reactionRoles/reactions.js";
 import { BIAS_CUSTOM_ID_PREFIX, handleBiasInteraction } from "./biases/panel.js";
@@ -26,6 +30,8 @@ export function createDiscordClient() {
       // Privileged too. Join and member-update events — what auto role runs
       // on — aren't sent at all without it.
       ...(config.DISCORD_AUTO_ROLE_ENABLED ? [GatewayIntentBits.GuildMembers] : []),
+      // Privileged as well: who's online, for the {viewer} token.
+      ...(config.DISCORD_PRESENCE_ENABLED ? [GatewayIntentBits.GuildPresences] : []),
     ],
     // Reactions on messages the bot hasn't cached — every reaction-role
     // message, after a restart — are dropped entirely without these. With
@@ -63,6 +69,22 @@ export function createDiscordClient() {
       logger.error({ err }, "Failed to record Discord message activity");
     });
 
+    noteChatter(
+      chatterChannel("discord", message.channelId),
+      message.author.id,
+      message.member?.displayName ?? message.author.displayName,
+    );
+
+    // Ahead of AI chat, which would otherwise also answer a command sent as a
+    // reply to one of the bot's messages.
+    const custom = findCustomCommand(message);
+    if (custom) {
+      runCustomCommand(message, custom).catch((err: unknown) => {
+        logger.error({ err, command: custom.command.name }, "Error running a custom command on Discord");
+      });
+      return;
+    }
+
     // Points and AI chat are independent: a failed generation must not cost
     // someone their message points, and vice versa. Both are fire-and-forget
     // for the same reason — this handler runs on the gateway's event loop, and
@@ -90,6 +112,24 @@ export function createDiscordClient() {
   });
 
   client.on(Events.InteractionCreate, async (interaction) => {
+    // A command switched off on the Commands page stays in Discord's menus, so
+    // it says so rather than failing silently.
+    if (
+      (interaction.isCommand() || interaction.isAutocomplete()) &&
+      !commandStore.isBuiltInEnabled("discord", interaction.commandName)
+    ) {
+      const answer = interaction.isAutocomplete()
+        ? interaction.respond([])
+        : interaction.reply({
+            content: "That command is turned off right now.",
+            flags: MessageFlags.Ephemeral,
+          });
+      await answer.catch((err: unknown) => {
+        logger.error({ err, command: interaction.commandName }, "Failed to answer a switched-off command");
+      });
+      return;
+    }
+
     if (interaction.isAutocomplete()) {
       // A failed autocomplete just shows no suggestions; there's nothing to
       // reply to, so logging is all there is to do.

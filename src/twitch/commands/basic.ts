@@ -9,6 +9,7 @@ import {
   idolcrushCommand,
   sharedCommands,
 } from "../../core/commands/shared.js";
+import { commandStore } from "../../core/commands/commandStore.js";
 import type { CommandContext } from "../../core/commands/types.js";
 
 function toContext(ctx: TwitchCommandContext): CommandContext {
@@ -82,9 +83,20 @@ export const help: TwitchCommand = {
   name: "help",
   description: "List available commands.",
   async run(ctx) {
-    const names = [...sharedCommands.map((c) => c.name), "link", "biaslist", "sharedbiases", "help"];
+    const names = [...sharedCommands.map((c) => c.name), "link", "biaslist", "sharedbiases", "help"].filter(
+      (name) => commandStore.isBuiltInEnabled("twitch", name),
+    );
     await ctx.reply(`Available commands: ${names.map((n) => `!${n}`).join(", ")}`);
   },
 };
 
-export const basicCommands: TwitchCommand[] = [ping, uptime, points, naevisbot, forget, idol, idolcrush, help];
+export const basicCommands: TwitchCommand[] = [
+  ping,
+  uptime,
+  points,
+  naevisbot,
+  forget,
+  idol,
+  idolcrush,
+  help,
+];

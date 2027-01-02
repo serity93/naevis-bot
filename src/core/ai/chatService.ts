@@ -6,7 +6,7 @@ import { acquireSlot, queueDepth, takeCooldownSlot } from "./limits.js";
 import { classifyAiError, createOllamaProvider, prewarm } from "./ollamaProvider.js";
 import { SYSTEM_PROMPT } from "./persona.js";
 import { postProcessReply, sanitizeName, sanitizeUserText, truncateAtBoundary } from "./sanitize.js";
-import type { AiMessage, AiProvider } from "./types.js";
+import type { AiCompletionResult, AiMessage, AiProvider } from "./types.js";
 
 let provider: AiProvider | null = null;
 
@@ -16,6 +16,11 @@ let provider: AiProvider | null = null;
 // every single mention and burying the one line that says how to fix it.
 let permanentlyDisabled = false;
 let disabledReason = "";
+
+/** Whether the model is turned on and hasn't been found unusable. */
+export function aiAvailable(): boolean {
+  return config.AI_ENABLED && !permanentlyDisabled;
+}
 
 function getProvider(): AiProvider {
   if (!provider) {
@@ -60,7 +65,7 @@ export type ChatOutcome =
  * touches discord.js or Twurple, and nothing in here touches Prisma.
  */
 export async function generateChatReply(request: ChatRequest): Promise<ChatOutcome> {
-  if (!config.AI_ENABLED || permanentlyDisabled) return { status: "skipped", reason: "disabled" };
+  if (!aiAvailable()) return { status: "skipped", reason: "disabled" };
 
   const text = sanitizeUserText(request.text);
   if (text.length === 0) return { status: "skipped", reason: "empty" };
@@ -80,9 +85,47 @@ export async function generateChatReply(request: ChatRequest): Promise<ChatOutco
   // AI_TIMEOUT_MS rather than waiting out everyone else's timeout first.
   const deadline = Date.now() + config.AI_TIMEOUT_MS;
 
+  // Nothing is written to the buffer on failure. A question with no answer
+  // in the history teaches the model that questions go unanswered.
+  const outcome = await runModel(messages, config.AI_MAX_OUTPUT_TOKENS, deadline);
+  if (outcome.status !== "ok") return outcome;
+  const { result } = outcome;
+
+  const reply = postProcessReply(result.text, request.platform);
+
+  // Record what chat actually saw, not the raw output, so a later reply
+  // referring back to "what I said" refers to something that was posted.
+  recordExchange(key, userTurn, reply);
+
+  logger.debug(
+    {
+      platform: request.platform,
+      promptTokens: result.promptTokens,
+      outputTokens: result.outputTokens,
+      durationMs: result.durationMs,
+      replyChars: reply.length,
+    },
+    "AI reply generated",
+  );
+
+  return { status: "ok", text: reply };
+}
+
+/**
+ * One generation, once the GPU is free, given up on at the deadline. Shared by
+ * chat replies and the {ai:…} token, so they queue for the same slot and stop
+ * together when the model can't be used.
+ */
+export async function runModel(
+  messages: AiMessage[],
+  maxOutputTokens: number,
+  deadline: number,
+): Promise<{ status: "ok"; result: AiCompletionResult } | { status: "busy" } | { status: "error" }> {
+  if (!aiAvailable()) return { status: "error" };
+
   const release = await acquireSlot(deadline);
   if (!release) {
-    logger.debug({ queueDepth: queueDepth() }, "AI reply refused, generation queue is full");
+    logger.debug({ queueDepth: queueDepth() }, "AI generation refused, the queue is full");
     return { status: "busy" };
   }
 
@@ -90,30 +133,8 @@ export async function generateChatReply(request: ChatRequest): Promise<ChatOutco
   const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()));
 
   try {
-    const result = await getProvider().complete({
-      messages,
-      maxOutputTokens: config.AI_MAX_OUTPUT_TOKENS,
-      signal: controller.signal,
-    });
-
-    const reply = postProcessReply(result.text, request.platform);
-
-    // Record what chat actually saw, not the raw output, so a later reply
-    // referring back to "what I said" refers to something that was posted.
-    recordExchange(key, userTurn, reply);
-
-    logger.debug(
-      {
-        platform: request.platform,
-        promptTokens: result.promptTokens,
-        outputTokens: result.outputTokens,
-        durationMs: result.durationMs,
-        replyChars: reply.length,
-      },
-      "AI reply generated",
-    );
-
-    return { status: "ok", text: reply };
+    const result = await getProvider().complete({ messages, maxOutputTokens, signal: controller.signal });
+    return { status: "ok", result };
   } catch (err) {
     const { kind, permanent, message } = classifyAiError(err);
 
@@ -125,8 +146,6 @@ export async function generateChatReply(request: ChatRequest): Promise<ChatOutco
       logger.error({ err, kind }, `AI generation failed: ${message}`);
     }
 
-    // Nothing is written to the buffer on failure. A question with no answer
-    // in the history teaches the model that questions go unanswered.
     return { status: "error" };
   } finally {
     clearTimeout(timer);

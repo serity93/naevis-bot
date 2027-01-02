@@ -21,7 +21,7 @@
     "idols:import": "tsx scripts/import-idols.ts",
     "idols:merge": "tsx scripts/merge-idols.ts",
     "lint": "eslint .",
-    "test": "node --import tsx --test src/core/biases/format.test.ts src/core/idols/rarity.test.ts src/core/idols/displayName.test.ts src/core/idols/mergeData.test.ts src/core/submissions/mediaFile.test.ts src/core/submissions/resolveIdol.test.ts src/core/games/voteBox.test.ts src/core/games/thisOrThat/logic.test.ts src/core/games/thisOrThat/pool.test.ts src/core/games/thisOrThat/session.test.ts src/core/games/thisOrThat/songPool.test.ts src/core/songs/titles.test.ts src/core/games/guessTheIdol/logic.test.ts src/core/games/guessTheIdol/session.test.ts src/core/games/nameScramble/logic.test.ts src/core/games/nameScramble/session.test.ts src/core/overlay/bus.test.ts",
+    "test": "node --import tsx --test src/core/commands/customCommand.test.ts src/core/commands/tokens.test.ts src/core/activity/recentChatters.test.ts src/core/ai/fillBlank.test.ts src/core/timedCache.test.ts src/core/biases/format.test.ts src/core/idols/rarity.test.ts src/core/idols/displayName.test.ts src/core/idols/mergeData.test.ts src/core/submissions/mediaFile.test.ts src/core/submissions/resolveIdol.test.ts src/core/games/voteBox.test.ts src/core/games/thisOrThat/logic.test.ts src/core/games/thisOrThat/pool.test.ts src/core/games/thisOrThat/session.test.ts src/core/games/thisOrThat/songPool.test.ts src/core/songs/titles.test.ts src/core/games/guessTheIdol/logic.test.ts src/core/games/guessTheIdol/session.test.ts src/core/games/nameScramble/logic.test.ts src/core/games/nameScramble/session.test.ts src/core/overlay/bus.test.ts",
     "format": "prettier --write ."
   },
   "dependencies": {

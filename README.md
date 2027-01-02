@@ -12,6 +12,10 @@ The bot connects and responds on both platforms: `ping`, `uptime`, `points`,
 and exposed on both Discord (as slash commands) and Twitch (as `!`-prefixed
 chat commands).
 
+**Custom commands** are added and edited while the bot runs, on the admin
+portal's Commands page, which can also switch the built-in commands off on
+either platform — see [Commands](#commands).
+
 **AI chat** lets the bot hold a short conversation in persona when it is
 @-mentioned or when someone replies to one of its messages, on either
 platform. Generation runs on a local [Ollama](https://ollama.com) server, so
@@ -208,7 +212,7 @@ prisma/
    or above its own.
 3. Enable the **Message Content** privileged intent under Bot → Privileged
    Gateway Intents. It is free to turn on while the bot is in fewer than 100
-   servers, and AI chat needs it: without it Discord blanks message content
+   servers, and AI chat and custom commands need it: without it Discord blanks message content
    everywhere except messages that directly mention the bot, so replying to
    the bot with the ping toggled off (one click in Discord's reply box)
    arrives empty and goes unanswered. Everything else works without it.
@@ -217,6 +221,9 @@ prisma/
    member-update events with it, and refuses the bot's login if the env var
    is on but the intent isn't. Auto role also needs **Manage Roles**, with the
    bot's role above the one it hands out.
+   For the `{viewer}` token to pick online members, enable **Presence
+   Intent** and set `DISCORD_PRESENCE_ENABLED=true`, in that order, for the
+   same reason.
 4. Copy the bot token and application (client) ID into `.env`.
 
 ### 2. Twitch application
@@ -228,6 +235,7 @@ prisma/
 4. Make the bot's Twitch account a moderator in each of those channels
    (`/mod <bot account>` in chat). Watchtime points need this — Twitch only
    grants `moderator:read:chatters` to a moderator of the channel being read.
+   Follower-only custom commands need it too, for `moderator:read:followers`.
 5. Run the auth helper, logged in as the bot's Twitch account, to grant it a
    token and save it to `tokens/twitch.json`:
 
@@ -571,6 +579,149 @@ rarity you pick, and it's pullable at once. **Reject** deletes the file; the
 reason is kept for the record. Viewers aren't messaged either way. After
 updating, run
 `npm run discord:register` once so Discord knows the new commands.
+
+#### Commands
+
+The portal's **Commands** page manages what the bot answers to. Changes apply
+straight away, without a restart.
+
+**Built-in commands** can be switched off on Discord and Twitch separately. On
+Twitch a command that's off is ignored. On Discord it stays in the slash menu,
+because that list is registered ahead of time, but answers that it's turned
+off. `help` lists only what's on.
+
+**Custom commands** are a response to a name, called with
+`TWITCH_COMMAND_PREFIX` (`!`) in Twitch chat and in Discord messages. They
+aren't slash commands on Discord. The bot replies to the message that called
+it. Each has:
+
+- A name and any number of aliases up to 20. Each is unique, ignoring case, and
+  can't be the name of a built-in Twitch command.
+- A response, which can hold [tokens](#tokens). Replies are cut at 500
+  characters, one Twitch message. Twitch shows line breaks as spaces.
+- Who can use it. Each level includes the ones above it:
+
+  | Level      | Twitch                         | Discord                                                    |
+  | ---------- | ------------------------------ | ---------------------------------------------------------- |
+  | Streamer   | The broadcaster                | The server's owner                                         |
+  | Moderator  | Moderators and lead moderators | Whoever has the moderator role picked on the Commands page |
+  | VIP        | VIPs                           | Whoever has the VIP role picked there                      |
+  | Subscriber | Subscribers and founders       | Whoever has the subscriber role picked there               |
+  | Follower   | Followers                      | Every member, since Discord has nothing like following     |
+  | Everyone   | Everyone                       | Everyone                                                   |
+
+- A per-user and a global cooldown, in seconds. Twitch and Discord count
+  separately, and a restart clears them. The streamer is never on cooldown, and
+  their uses don't start one for anyone else.
+
+Someone who isn't allowed to use a command, or is on cooldown, gets no answer.
+
+Recognising followers on Twitch needs the bot account's token to carry
+`moderator:read:followers`. A token from before custom commands existed
+doesn't, so re-run `npm run twitch:auth` as the bot account and restart. Until
+then follower commands answer only to subscribers and up.
+
+##### Tokens
+
+Tokens in a response are replaced each time the command is used. The editor
+lists them, adds one on a click, and has tips and a **Preview** button.
+
+**People**
+
+| Token        | Becomes                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `{user}`     | The sender's display name (server nickname on Discord)                                           |
+| `{chatter}`  | Someone else who chatted in the channel in the last 30 minutes, or the sender if nobody has      |
+| `{viewer}`   | Someone else connected to the stream's chat, lurkers included. On Discord, a member who's online |
+| `{follower}` | A random follower, out of the latest 10,000. On Discord, a random server member                  |
+
+**What they typed**
+
+| Token          | Becomes                                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `{1}` to `{9}` | The words typed after the command. The highest number in the response takes all the rest, so a lone `{1}` is everything |
+| `{1:everyone}` | The same, with a fallback for when nothing was typed                                                                    |
+
+**Idols and groups**
+
+| Token                       | Becomes                                                                  |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `{idol}`                    | A random idol                                                            |
+| `{idol:aespa}`              | A random current member of one group, or a past one if nobody is current |
+| `{bias}`, `{bias:fallback}` | A random idol from the sender's bias list, which needs linked accounts   |
+| `{group}`                   | A random group or sub-unit, disbanded ones included                      |
+| `{groupidol}`               | A random group and idol pair, worded like `!idol`                        |
+
+**Random**
+
+| Token                      | Becomes                                                        |
+| -------------------------- | -------------------------------------------------------------- |
+| `{number}`, `{number:1,6}` | A random whole number, both ends included. 0 to 100 by default |
+| `{pick:pizza, ramen}`      | A random item from the list                                    |
+| `{daily:{idol}}`           | Whatever is inside, but the same all day for each person       |
+
+**AI**
+
+| Token                      | Becomes                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `{ai:a silly gift}`        | A few words the AI writes to fit the description, new every time |
+| `{ai:a silly gift\|a hug}` | The same, with a backup for when the AI has no answer            |
+
+**Stats**
+
+| Token      | Becomes                                                                               |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `{count}`  | Times the command has been used, on both platforms together. Can be set in the editor |
+| `{points}` | The sender's points on that platform                                                  |
+| `{uptime}` | How long the stream has been live, or "offline"                                       |
+
+People are always shown as a plain name, never as a mention, so these tokens
+don't ping anyone. `{viewer}` and `{follower}` leave out bots, and fall back to a
+recent chatter when the list can't be read or has nobody else on it:
+
+- `{viewer}` on Discord needs the Presence intent, see step 3 under
+  [Discord application](#1-discord-application).
+- `{follower}` on Discord needs the Server Members intent, like auto role.
+- On Twitch both need the bot to be a moderator, and `{follower}` needs the same
+  permission as follower-only commands. Followers and server members are read
+  again every 30 minutes, viewers every minute.
+
+`{ai:…}` uses the same model as AI chat, so it needs `AI_ENABLED=true`. It works
+on Twitch whatever `TWITCH_AI_ENABLED` is, which is only about chatting. The model
+is shown the rest of the message too, so the answer fits the sentence:
+
+- It can hold other tokens, as in `{idol#1} gifts you {ai:a gift {idol#1} might
+give}!`, but not `{user}`, `{1}` or anything else viewers can write, because
+  the model would do what it says. Those become "someone" or "something" in what
+  the model sees, and still work elsewhere in the message.
+- An answer usually takes under a second, or up to 20 or so when the model has to
+  be loaded first. After 30 seconds, or when the AI is off or busy, the backup is
+  used. Without a backup the bot asks the viewer to try again in a moment.
+- The model is small. Short things work better than jokes or facts.
+- At most three in one response, since they're written one after another.
+
+Random tokens roll separately each time they appear, and `{idol} and {idol}` is
+two different idols. To use the same one again, give it a number from 1 to 9:
+`{idol#1}` is the same idol everywhere in the message, and `{idol#2}` is a
+different one, as long as there are enough to pick from. This works for `{idol}`,
+`{bias}`, `{group}`, `{groupidol}`, `{chatter}`, `{viewer}` and `{follower}`. A
+group or fallback given to one of them, as in `{idol#1:aespa}`, goes for all with
+that number.
+
+Tokens can go inside each other: `{1:{user}}`, `{pick:{idol}, {group}}`,
+`{idol:{group#1}}`, or `{idol:{1}}` to let the viewer name the group (any idol if
+the bot doesn't know it). Numbered ones can too, like `{bias#1:{idol#1}}`, as long
+as they don't go round in a circle. A mistyped token or group is refused on
+saving.
+
+What viewers type is only ever text. Tokens in it aren't replaced, links become
+`[link]`, nobody is pinged on Discord, and a reply can't start with a `/`, `!`
+or `.` they typed, since the bot's messages carry its moderator powers. It can
+still make the bot repeat words, so consider a higher level for commands with
+`{1}`.
+
+`{daily:…}` changes at midnight in the bot's time zone, which is UTC under
+Docker Compose unless `TZ` is set.
 
 For development, `npm run dev` with `WEB_PUBLIC_URL=http://localhost:8080`
 works without Tailscale: add `http://localhost:8080/auth/callback` as a

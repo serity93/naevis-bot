@@ -85,6 +85,7 @@ export const TOKEN_GROUPS: readonly {
 interface TokenNode {
   name: string;
   params: TemplateNode[][];
+  pick?: number; // the 1 in {idol#1}, the same one everywhere
 }
 export type TemplateNode = string | TokenNode;
 
@@ -115,6 +116,10 @@ const PARAMS: Record<string, "none" | "text" | "list"> = {
 // Picked from people who come and go.
 const PEOPLE = ["chatter", "viewer", "follower"];
 
+// Random ones that can be used again, by giving them a number: {idol#1}.
+const NUMBERED = ["idol", "group", "groupidol", "bias", ...PEOPLE];
+const numbered = (token: TokenNode) => `${token.name}#${token.pick}`;
+
 const isTyped = (name: string) => /^\d+$/.test(name);
 const INTEGER = /^-?\d{1,15}$/;
 const DEFAULT_RANGE = [0, 100] as const;
@@ -124,8 +129,22 @@ function plainText(nodes: TemplateNode[]): string | null {
   return nodes.every((n) => typeof n === "string") ? nodes.join("").trim() : null;
 }
 
+// Every token, however deep. Tokens with the same number share their parameters,
+// which are gone through once.
 function allTokens(nodes: TemplateNode[]): TokenNode[] {
-  return nodes.flatMap((n) => (typeof n === "string" ? [] : [n, ...n.params.flatMap(allTokens)]));
+  const found: TokenNode[] = [];
+  const seen = new Set<TemplateNode[]>();
+  const visit = (part: TemplateNode[]) => {
+    if (seen.has(part)) return;
+    seen.add(part);
+    for (const node of part) {
+      if (typeof node === "string") continue;
+      found.push(node);
+      node.params.forEach(visit);
+    }
+  };
+  visit(nodes);
+  return found;
 }
 
 // Reads a response. Anything wrong is listed in problems and left in place as
@@ -167,19 +186,20 @@ export function parseTemplate(text: string): Template {
   // brace isn't the start of one.
   function readToken(): TemplateNode | null {
     const start = pos;
-    const opening = /\{\s*([a-z]+|\d+)\s*([:}]?)/iy;
+    const opening = /\{\s*([a-z]+|\d+)\s*(?:#\s*([a-z\d]*)\s*)?([:}]?)/iy;
     opening.lastIndex = pos;
     const match = opening.exec(text);
     if (!match) return null;
     const name = match[1]!.toLowerCase();
     const known = isTyped(name) || Object.hasOwn(PARAMS, name);
-    if (!match[2] && !known) return null;
+    const [, , pick, after] = match;
+    if (!after && !known) return null;
 
     const style = isTyped(name) ? "text" : (PARAMS[name] ?? "text");
     const params: TemplateNode[][] = [];
-    let closed = match[2] === "}";
+    let closed = after === "}";
     pos = opening.lastIndex;
-    if (match[2] === ":") {
+    if (after === ":") {
       do {
         params.push(read(true, style === "list"));
         closed = text[pos] === "}";
@@ -190,16 +210,87 @@ export function parseTemplate(text: string): Template {
     const raw = text.slice(start, pos);
     const problem = closed
       ? known
-        ? checkToken(name, params, style)
+        ? (checkPick(name, pick) ?? checkToken(name, params, style))
         : `{${name}} isn't a token.`
       : `{${name} is missing its closing }.`;
-    if (!problem) return { name, params };
+    if (!problem) return pick === undefined ? { name, params } : { name, params, pick: Number(pick) };
     problems.add(problem);
     return raw;
   }
 
   const nodes = read(false, false);
+  for (const problem of linkNumbered(allTokens(nodes))) problems.add(problem);
   return { nodes, problems: [...problems] };
+}
+
+function checkPick(name: string, pick: string | undefined): string | null {
+  if (pick === undefined) return null;
+  if (!NUMBERED.includes(name)) {
+    return `{${name}} can't have a # number. Only random idols, groups and people can, like {idol#1}.`;
+  }
+  return /^[1-9]$/.test(pick) ? null : `{${name}#} takes a number from 1 to 9, like {${name}#1}.`;
+}
+
+// Numbered tokens that need each other, as in {idol#1:{bias#1}} with
+// {bias#1:{idol#1}}, so that none of them can be settled first.
+function findCircle(given: Map<string, TemplateNode[][]>): string[] | null {
+  const done = new Set<string>();
+  const follow = (key: string, path: string[]): string[] | null => {
+    if (path.includes(key)) return path.slice(path.indexOf(key));
+    if (done.has(key)) return null;
+    for (const inside of (given.get(key) ?? []).flatMap(allTokens)) {
+      const circle = inside.pick ? follow(numbered(inside), [...path, key]) : null;
+      if (circle) return circle;
+    }
+    done.add(key);
+    return null;
+  };
+  for (const key of given.keys()) {
+    const circle = follow(key, []);
+    if (circle) return circle;
+  }
+  return null;
+}
+
+// A parameter given to one {idol#1} goes for all of them. Returns what's wrong
+// between tokens that are each fine alone.
+function linkNumbered(tokens: TokenNode[]): string[] {
+  const problems = new Set<string>();
+  const given = new Map<string, TemplateNode[][]>();
+  for (const token of tokens) {
+    if (!token.pick || token.params.length === 0) continue;
+    const key = numbered(token);
+    const other = given.get(key);
+    if (other && JSON.stringify(other) !== JSON.stringify(token.params)) {
+      problems.add(`{${key}} is given two different ${token.name === "idol" ? "groups" : "fallbacks"}.`);
+    }
+    given.set(key, token.params);
+  }
+  for (let circle = findCircle(given); circle; circle = findCircle(given)) {
+    const names = circle.map((key) => `{${key}}`);
+    problems.add(
+      names.length === 1
+        ? `${names[0]} can't go inside itself.`
+        : `${names.slice(0, -1).join(", ")} and ${names.at(-1)} go inside each other, so none can be picked first.`,
+    );
+    for (const key of circle) given.delete(key);
+  }
+  for (const token of tokens) {
+    if (token.pick) token.params = given.get(numbered(token)) ?? [];
+  }
+  // Again, now that a {bias#1} may have a fallback written elsewhere.
+  for (const token of tokens) {
+    const problem = token.name === "daily" ? checkDaily(token.params[0]!) : null;
+    if (problem) problems.add(problem);
+  }
+  return [...problems];
+}
+
+function checkDaily(content: TemplateNode[]): string | null {
+  const person = allTokens(content).find((t) => PEOPLE.includes(t.name));
+  return person
+    ? `{${person.name}} can't go inside {daily}, because who's around changes through the day.`
+    : null;
 }
 
 function checkToken(name: string, params: TemplateNode[][], style: "none" | "text" | "list"): string | null {
@@ -223,10 +314,7 @@ function checkToken(name: string, params: TemplateNode[][], style: "none" | "tex
   if (name === "idol" && blank) return "{idol:} needs a group, like {idol:aespa}.";
   if (name === "daily") {
     if (params.length === 0 || blank) return "{daily} needs something inside, like {daily:{idol}}.";
-    const person = params.flatMap(allTokens).find((t) => PEOPLE.includes(t.name));
-    if (person) {
-      return `{${person.name}} can't go inside {daily}, because who's around changes through the day.`;
-    }
+    return checkDaily(params[0]!);
   }
   return null;
 }
@@ -243,10 +331,11 @@ export function usesToken(nodes: TemplateNode[], name: string): boolean {
 // Groups written into "{idol:…}" that match nothing. Viewers' own are looked up
 // as they're typed, so those aren't checked.
 export function unknownGroups(nodes: TemplateNode[], index: IdolIndex): string[] {
-  return allTokens(nodes)
+  const names = allTokens(nodes)
     .filter((t) => t.name === "idol" && t.params[0])
     .map((t) => plainText(t.params[0]!))
     .filter((name): name is string => name !== null && findMembers(index, name) === null);
+  return [...new Set(names)];
 }
 
 // A group's current members, or everyone who was in it if none are. Null when
@@ -313,11 +402,23 @@ export async function renderTemplate(
   const escape = sources.escape ?? ((s: string) => s);
   const tokens = allTokens(nodes);
   const dailies = tokens.filter((t) => t.name === "daily");
+  // Groups that an idol is picked from, as in {idol:{group#1}}. Some groups have
+  // no members listed, so they won't do here.
+  const needMembers = new Set(
+    tokens
+      .filter((t) => t.name === "idol")
+      .flatMap((t) => t.params.flatMap(allTokens))
+      .map((t) => (t.pick ? numbered(t) : t)),
+  );
   const lastTyped = Math.max(0, ...tokens.filter((t) => isTyped(t.name)).map((t) => Number(t.name)));
   // Some chat apps add an invisible "word" so the same message can be sent twice.
   const args = sources.args.filter((w) => stripInvisible(w) !== "").map((w) => w.replace(LINK, "[link]"));
   const typedPieces = new Set<string>();
+  const normal: Scope = { random: sources.random, used: new Set() };
   const dailyUsed = new Set<string>();
+  const picked = new Map<string, Promise<string>>(); // what each {idol#1} and such is
+  // Numbered tokens that {daily} uses anywhere, so they stay the same all day.
+  const inDaily = new Set(dailies.flatMap((d) => d.params.flatMap(allTokens)).map(numbered));
 
   function choose<T>(pool: readonly T[], key: (item: T) => string, scope: Scope): T | undefined {
     const fresh = pool.filter((item) => !scope.used.has(key(item)));
@@ -348,7 +449,40 @@ export async function renderTemplate(
     return escape(choose(names, (name) => `person:${name}`, scope) ?? sources.user);
   }
 
+  // What a numbered token is, rolled the first time it's needed. Others inside it
+  // are settled on the way, which ends because there are no circles.
+  function settle(token: TokenNode): Promise<string> {
+    const key = numbered(token);
+    let value = picked.get(key);
+    if (!value) {
+      value = (async () => {
+        const scope = inDaily.has(key)
+          ? { random: seededRandom(`${await sources.dailySeed()}:${key}`), used: dailyUsed }
+          : normal;
+        // No more than could be shown, or fallbacks that each repeat another
+        // would grow without end.
+        return (await roll(token, scope)).slice(0, maxLength + 1);
+      })();
+      picked.set(key, value);
+    }
+    return value;
+  }
+
+  // Settles the numbered tokens before anything else, always in the same order,
+  // so it doesn't matter where {daily} comes.
+  async function pickNumbered(): Promise<void> {
+    const byKey = new Map(tokens.filter((t) => t.pick).map((t) => [numbered(t), t]));
+    const order = (t: TokenNode) => `${PARAMS[t.name] === "none" ? 0 : 1}${numbered(t)}`;
+    for (const token of [...byKey.values()].sort((a, b) => (order(a) < order(b) ? -1 : 1))) {
+      await settle(token);
+    }
+  }
+
   async function value(token: TokenNode, scope: Scope): Promise<string> {
+    return token.pick ? settle(token) : roll(token, scope);
+  }
+
+  async function roll(token: TokenNode, scope: Scope): Promise<string> {
     if (isTyped(token.name)) {
       const n = Number(token.name);
       const typed = n === lastTyped ? args.slice(n - 1).join(" ") : (args[n - 1] ?? "");
@@ -362,13 +496,16 @@ export async function renderTemplate(
         return escape(sources.user);
       case "idol": {
         const index = await sources.idols();
-        const group = await param(token, 0, scope);
+        const group = unescaped(await param(token, 0, scope));
         // A viewer's group that isn't known means any idol will do.
         const members = group ? findMembers(index, group) : null;
         return chooseIdol(members ?? index.acts.flatMap((a) => a.members), scope);
       }
       case "group": {
-        const groups = (await sources.idols()).acts.filter((a) => a.kind === "GROUP");
+        const needsMembers = needMembers.has(token.pick ? numbered(token) : token);
+        const groups = (await sources.idols()).acts.filter(
+          (a) => a.kind === "GROUP" && (!needsMembers || a.members.length > 0),
+        );
         const act = choose(groups, (a) => `group:${a.id}`, scope);
         return act ? escape(act.name) : "no one";
       }
@@ -376,7 +513,7 @@ export async function renderTemplate(
         const pairs = (await sources.idols()).acts.flatMap((act) =>
           act.members.map((member) => ({ act, member })),
         );
-        const pair = choose(pairs, (p) => `pair:${p.act.id}:${p.member.idolId}`, scope);
+        const pair = choose(pairs, (p) => `idol:${p.member.idolId}`, scope);
         return pair ? escape(pairLabel(pair.act, pair.member)) : "no one";
       }
       case "number": {
@@ -430,7 +567,8 @@ export async function renderTemplate(
     }
   }
 
-  let result = (await fill(nodes, { random: sources.random, used: new Set() })).trim();
+  await pickNumbered();
+  let result = (await fill(nodes, normal)).trim();
   // A message that starts with what someone typed could otherwise be a command
   // to Twitch or another bot, sent with this bot's moderator powers.
   if ([...typedPieces].some((typed) => result.startsWith(typed))) {
@@ -440,6 +578,11 @@ export async function renderTemplate(
   if (result.length <= maxLength) return result;
   while (characters.join("").length > maxLength - 1) characters.pop();
   return `${characters.join("").trimEnd()}…`;
+}
+
+// Without the backslashes that escape a name's formatting.
+function unescaped(text: string): string {
+  return text.replace(/\\([^\p{L}\p{N}\s])/gu, "$1").trim();
 }
 
 function pairLabel(act: IndexAct, member: IndexMember): string {

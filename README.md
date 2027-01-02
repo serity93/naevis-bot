@@ -679,10 +679,19 @@ recent chatter when the list can't be read or has nobody else on it:
   permission as follower-only commands. Followers and server members are read
   again every 30 minutes, viewers every minute.
 
-Tokens can go inside each other: `{1:{user}}`, `{pick:{idol}, {group}}`, or
-`{idol:{1}}` to let the viewer name the group (any idol if the bot doesn't know
-it). Random tokens roll separately each time they appear, and `{idol} and
-{idol}` is two different idols. A mistyped token or group is refused on saving.
+Random tokens roll separately each time they appear, and `{idol} and {idol}` is
+two different idols. To use the same one again, give it a number from 1 to 9:
+`{idol#1}` is the same idol everywhere in the message, and `{idol#2}` is a
+different one, as long as there are enough to pick from. This works for `{idol}`,
+`{bias}`, `{group}`, `{groupidol}`, `{chatter}`, `{viewer}` and `{follower}`. A
+group or fallback given to one of them, as in `{idol#1:aespa}`, goes for all with
+that number.
+
+Tokens can go inside each other: `{1:{user}}`, `{pick:{idol}, {group}}`,
+`{idol:{group#1}}`, or `{idol:{1}}` to let the viewer name the group (any idol if
+the bot doesn't know it). Numbered ones can too, like `{bias#1:{idol#1}}`, as long
+as they don't go round in a circle. A mistyped token or group is refused on
+saving.
 
 What viewers type is only ever text. Tokens in it aren't replaced, links become
 `[link]`, nobody is pinged on Discord, and a reply can't start with a `/`, `!`

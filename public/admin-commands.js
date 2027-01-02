@@ -50,6 +50,10 @@
   const result = document.getElementById("preview-result");
   preview.addEventListener("click", async () => {
     preview.disabled = true;
+    // The AI can take a while when it hasn't been used lately.
+    result.textContent = "…";
+    result.classList.remove("bad");
+    result.hidden = false;
     let text;
     let bad = false;
     try {
@@ -66,7 +70,6 @@
     }
     result.textContent = text;
     result.classList.toggle("bad", bad);
-    result.hidden = false;
     preview.disabled = false;
   });
   // Enter previews here rather than saving the command.

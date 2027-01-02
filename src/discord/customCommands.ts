@@ -4,6 +4,7 @@ import { config } from "../config.js";
 import { commandStore, type CustomCommand } from "../core/commands/commandStore.js";
 import { meetsLevel, parseCommandText } from "../core/commands/customCommand.js";
 import { respondTo } from "../core/commands/respond.js";
+import { parseTemplate, usesToken } from "../core/commands/tokens.js";
 import { allMembers, onlineMembers } from "./audience.js";
 
 // Slash commands have to be registered with Discord ahead of time, so custom
@@ -46,6 +47,10 @@ export async function runCustomCommand(
   const level = memberLevel(member);
   if (!meetsLevel(level, command.level)) return;
   if (level !== "STREAMER" && !commandStore.cooldowns.tryUse("discord", command, message.author.id)) return;
+  // The AI can take a while, so show that an answer is coming.
+  if (usesToken(parseTemplate(command.response).nodes, "ai")) {
+    message.channel.sendTyping().catch(() => undefined);
+  }
   const content = await respondTo(command, {
     platform: "discord",
     channelId: message.channelId,

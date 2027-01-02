@@ -1,4 +1,6 @@
 import { logger } from "../../logger.js";
+import { fillBlank } from "../ai/fillBlank.js";
+import { ERROR_REPLY } from "../ai/persona.js";
 import { recentChatters, type Person } from "../activity/recentChatters.js";
 import { findLinkedAccountId, getBiasPicks } from "../biases/biasService.js";
 import { toDbPlatform } from "../platform.js";
@@ -7,7 +9,7 @@ import { streamUptime } from "../stream/streamStatus.js";
 import { loadIdolIndex } from "../submissions/resolveIdol.js";
 import { commandStore, type CustomCommand } from "./commandStore.js";
 import { CUSTOM_COMMAND_LIMITS } from "./customCommand.js";
-import { parseTemplate, renderTemplate, unknownGroups } from "./tokens.js";
+import { NoAiAnswerError, parseTemplate, renderTemplate, unknownGroups } from "./tokens.js";
 import type { Platform } from "./types.js";
 
 // One use of a custom command.
@@ -45,7 +47,13 @@ export async function respondTo(command: CustomCommand, call: CommandCall): Prom
   uses.catch((err: unknown) => {
     logger.error({ err, command: command.name }, "Failed to count a custom command's use");
   });
-  return fillResponse(command.response, command.id, call, () => uses);
+  try {
+    return await fillResponse(command.response, command.id, call, () => uses);
+  } catch (err) {
+    // Said as in AI chat, rather than sending a message with a hole in it.
+    if (err instanceof NoAiAnswerError) return ERROR_REPLY;
+    throw err;
+  }
 }
 
 // Fills in a response without counting it, which is all the editor's preview
@@ -79,6 +87,7 @@ export async function fillResponse(
       chatters,
       viewers: () => orChatters(call.viewers()),
       followers: () => orChatters(call.followers()),
+      ai: fillBlank,
       count,
       points: () => getPointsFor(platform, call.userId),
       uptime: streamUptime,

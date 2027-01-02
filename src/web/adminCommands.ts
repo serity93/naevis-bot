@@ -13,7 +13,8 @@ import {
   type CustomCommandInput,
 } from "../core/commands/customCommand.js";
 import { fillResponse, findGroupProblems } from "../core/commands/respond.js";
-import { parseTemplate, TOKEN_GROUPS, usesToken } from "../core/commands/tokens.js";
+import { aiAvailable } from "../core/ai/chatService.js";
+import { NoAiAnswerError, parseTemplate, TOKEN_GROUPS, usesToken } from "../core/commands/tokens.js";
 import type { Platform } from "../core/commands/types.js";
 import type { DiscordCommandRoles } from "../core/settings/settingsService.js";
 import { allDiscordCommands, allDiscordMessageCommands } from "../discord/registry.js";
@@ -243,15 +244,22 @@ function tokenHelp(): SafeHtml {
       Replaced each time the command is used. Click one to add it. Most can go inside another, like
       <code>{1:{user}}</code>, and random ones are rolled separately each time they appear.
     </p>
+    ${
+      aiAvailable()
+        ? ""
+        : html`<p class="hint">The AI is off right now, so <code>{ai}</code> only gives its backup.</p>`
+    }
     ${TOKEN_GROUPS.map(
       (group) =>
         html`<h3>${group.title}</h3>
           <dl>
             ${group.tokens.map(
-            (t) =>
-              html`<dt><button type="button" class="token" data-insert="${t.insert}">${t.insert}</button></dt>
-                <dd>${t.description}</dd>`,
-          )}
+              (t) =>
+                html`<dt>
+                    <button type="button" class="token" data-insert="${t.insert}">${t.insert}</button>
+                  </dt>
+                  <dd>${t.description}</dd>`,
+            )}
           </dl>`,
     )}
   </details>`;
@@ -550,21 +558,29 @@ export function registerAdminCommandRoutes(app: FastifyInstance, deps: AdminDeps
       if (problems.length > 0) return reply.code(400).send({ error: problems.join(" ") });
       const existing = typeof id === "string" ? commandStore.getCustom(id) : null;
       const channel = config.TWITCH_CHANNELS[0]!;
-      const text = await fillResponse(
-        response,
-        existing?.id ?? "new",
-        {
-          platform: "twitch",
-          channelId: channel,
-          userId: request.admin!.userId,
-          userName: request.admin!.login,
-          args: typed.split(/\s+/).filter(Boolean),
-          viewers: () => deps.twitch?.customCommands.audience.viewers(channel) ?? [],
-          followers: () => deps.twitch?.customCommands.audience.followers(channel) ?? [],
-        },
-        async () => (existing?.uses ?? 0) + 1,
-      );
-      return reply.send({ text });
+      try {
+        const text = await fillResponse(
+          response,
+          existing?.id ?? "new",
+          {
+            platform: "twitch",
+            channelId: channel,
+            userId: request.admin!.userId,
+            userName: request.admin!.login,
+            args: typed.split(/\s+/).filter(Boolean),
+            viewers: () => deps.twitch?.customCommands.audience.viewers(channel) ?? [],
+            followers: () => deps.twitch?.customCommands.audience.followers(channel) ?? [],
+          },
+          async () => (existing?.uses ?? 0) + 1,
+        );
+        return reply.send({ text });
+      } catch (err) {
+        if (!(err instanceof NoAiAnswerError)) throw err;
+        return reply.code(503).send({
+          error:
+            "The AI is off, busy or gave nothing usable. Try again, or add a backup, like {ai:a silly gift|a hug}.",
+        });
+      }
     },
   );
 

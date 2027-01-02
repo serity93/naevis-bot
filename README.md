@@ -660,6 +660,13 @@ lists them, adds one on a click, and has a **Preview** button.
 | `{pick:pizza, ramen}`      | A random item from the list                                    |
 | `{daily:{idol}}`           | Whatever is inside, but the same all day for each person       |
 
+**AI**
+
+| Token                      | Becomes                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `{ai:a silly gift}`        | A few words the AI writes to fit the description, new every time |
+| `{ai:a silly gift\|a hug}` | The same, with a backup for when the AI has no answer            |
+
 **Stats**
 
 | Token      | Becomes                                                                               |
@@ -678,6 +685,20 @@ recent chatter when the list can't be read or has nobody else on it:
 - On Twitch both need the bot to be a moderator, and `{follower}` needs the same
   permission as follower-only commands. Followers and server members are read
   again every 30 minutes, viewers every minute.
+
+`{ai:…}` uses the same model as AI chat, so it needs `AI_ENABLED=true`. It works
+on Twitch whatever `TWITCH_AI_ENABLED` is, which is only about chatting. The model
+is shown the rest of the message too, so the answer fits the sentence:
+
+- It can hold other tokens, as in `{idol#1} gifts you {ai:a gift {idol#1} might
+give}!`, but not `{user}`, `{1}` or anything else viewers can write, because
+  the model would do what it says. Those become "someone" or "something" in what
+  the model sees, and still work elsewhere in the message.
+- An answer usually takes under a second, or up to 20 or so when the model has to
+  be loaded first. After 30 seconds, or when the AI is off or busy, the backup is
+  used. Without a backup the bot asks the viewer to try again in a moment.
+- The model is small. Short things work better than jokes or facts.
+- At most three in one response, since they're written one after another.
 
 Random tokens roll separately each time they appear, and `{idol} and {idol}` is
 two different idols. To use the same one again, give it a number from 1 to 9:

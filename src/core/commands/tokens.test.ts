@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { buildIndex } from "../submissions/resolveIdol.js";
 import {
   fixedLength,
+  NoAiAnswerError,
   parseTemplate,
   renderTemplate,
   TOKEN_GROUPS,
@@ -38,6 +39,7 @@ const sources = (changes: Partial<TokenSources> = {}): TokenSources => ({
   chatters: () => [],
   viewers: async () => [],
   followers: async () => [],
+  ai: async () => "a plushie",
   count: async () => 7,
   points: async () => 120,
   uptime: async () => "2h 5m",
@@ -192,7 +194,7 @@ test("numbered tokens can go inside each other, but not in a circle", async () =
 
 test("a long chain of numbered tokens is quick to work out", { timeout: 2000 }, async () => {
   const chain = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `{bias#${n}:${`{bias#${n + 1}}`.repeat(20)}}`);
-  assert.ok(await fill(`${chain.join("")}{bias#1}`));
+  assert.ok(await fill(`${chain.join("")}{ai:about {bias#1}}`));
 });
 
 test("a numbered group can be the group of an idol", async () => {
@@ -221,6 +223,41 @@ test("an exact group name wins over one that differs in symbols", async () => {
   const idols = async () => buildIndex([act("MAMAMOO", ["Solar", "Wheein"]), act("MAMAMOO+", ["Solar"])]);
   assert.deepEqual(await outcomes("{idol:mamamoo+}", { idols }), ["Solar"]);
   assert.deepEqual(await outcomes("{idol:Mamamoo}", { idols }), ["Solar", "Wheein"]);
+});
+
+test("{ai} sees the rest of the message, without what viewers wrote", async () => {
+  const asked: string[][] = [];
+  const ai = async (description: string, message: string) => {
+    asked.push([description, message]);
+    return "a plushie";
+  };
+  const escape = (s: string) => s.replace(/U/g, "\\*");
+  assert.equal(
+    await fill("{user}: {idol#1:IU} gives {1} {ai:a gift, from {idol#1}}!", { ai, escape, args: ["Bob"] }),
+    "Sean: I\\* gives Bob a plushie!",
+  );
+  assert.deepEqual(asked, [["a gift, from I*", "someone: I* gives something ___!"]]);
+  asked.length = 0;
+  await fill("{ai:one} then {1:{ai:two}}", { ai });
+  assert.deepEqual(asked, [
+    ["one", "___ then something"],
+    ["two", "a plushie then ___"],
+  ]);
+  // Only the one that's used is written.
+  asked.length = 0;
+  await fill("{pick:{ai:one},{ai:two}}", { ai });
+  assert.equal(asked.length, 1);
+});
+
+test("{ai} uses its backup when there's no answer", async () => {
+  const ai = async () => null;
+  assert.equal(await fill("gets {ai:a gift|a hug, {user}}", { ai }), "gets a hug, Sean");
+  assert.equal(await fill("gets{ai:a gift|}", { ai }), "gets");
+  await assert.rejects(fill("gets {ai:a gift}", { ai }), NoAiAnswerError);
+});
+
+test("what {ai} writes stays text, without links or commands", async () => {
+  assert.equal(await fill("{ai:x}", { ai: async () => "/ban {user} at evil.com" }), "ban {user} at [link]");
 });
 
 test("random numbers include both ends", async () => {
@@ -292,8 +329,16 @@ test("explains what's wrong with a token", () => {
     "{user#1}": /Only random idols/,
     "{number#1:1,2}": /Only random idols/,
     "{viewer#x}": /from 1 to 9, like {viewer#1}/,
+    "{bias#1:{ai:a}}": /can't go inside a numbered/,
     "{idol#0}": /from 1 to 9/,
     "{idol#}": /from 1 to 9/,
+    "{ai}": /needs a description/,
+    "{ai: |a hug}": /needs a description/,
+    "{ai:a|b|c}": /only one backup/,
+    "{ai:a gift for {user}}": /{user} can't go in/,
+    "{ai:a gift for {pick:{1},x}}": /\{1\} can't go in/,
+    "{ai:{ai:a}}": /can't go inside/,
+    "{daily:{ai:a}}": /can't go inside {daily}/,
     "{pick:a, b": /closing/,
     "hi {user and": /closing/,
   };
@@ -309,12 +354,16 @@ test("explains what's wrong with a token", () => {
 test("explains what's wrong between tokens", () => {
   assert.match(parseTemplate("{idol#1:aespa} {idol#1:IU}").problems.join(), /two different groups/);
   assert.deepEqual(parseTemplate("{idol#1:aespa} {idol#1:aespa} {idol#2:IU}").problems, []);
-  assert.match(parseTemplate("{bias#1:a} {bias#1:b}").problems.join(), /two different fallbacks/);
+  assert.match(parseTemplate("{ai:a}{ai:b}{ai:c}{ai:d}").problems.join(), /at most 3/);
   // A fallback counts wherever it's written.
+  assert.match(parseTemplate("{bias#1:{1}} {ai:a gift for {bias#1}}").problems.join(), /\{1\} can't go in/);
+  assert.match(parseTemplate("{bias#1:a} {bias#1:b}").problems.join(), /two different fallbacks/);
   assert.match(
     parseTemplate("{bias#1:{viewer}} {daily:{bias#1}}").problems.join(),
     /can't go inside {daily}/,
   );
+  // Only an idol's name comes out of this, so the AI may see it.
+  assert.deepEqual(parseTemplate("{ai:a gift from {idol:{1}}}").problems, []);
 });
 
 test("leaves ordinary braces alone", async () => {

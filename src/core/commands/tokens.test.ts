@@ -114,6 +114,12 @@ test("the same random token twice gives two different idols while it can", async
   assert.match(await fill("{idol:aespa} {idol:aespa} {idol:aespa}"), /^\w+ \w+ \w+$/);
 });
 
+test("an exact group name wins over one that differs in symbols", async () => {
+  const idols = async () => buildIndex([act("MAMAMOO", ["Solar", "Wheein"]), act("MAMAMOO+", ["Solar"])]);
+  assert.deepEqual(await outcomes("{idol:mamamoo+}", { idols }), ["Solar"]);
+  assert.deepEqual(await outcomes("{idol:Mamamoo}", { idols }), ["Solar", "Wheein"]);
+});
+
 test("random numbers include both ends", async () => {
   assert.deepEqual(await outcomes("{number:-1, 1}"), ["-1", "0", "1"]);
   assert.equal(await fill("{number}", { random: () => 0 }), "0");

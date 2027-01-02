@@ -252,12 +252,18 @@ export function unknownGroups(nodes: TemplateNode[], index: IdolIndex): string[]
 // A group's current members, or everyone who was in it if none are. Null when
 // no act goes by that name.
 function findMembers(index: IdolIndex, name: string): IndexMember[] | null {
-  const found = resolveTarget(index, name, null);
-  if (found.kind === "match") return [found.target.member];
-  if (found.kind === "choose") return found.options.map((o) => o.member);
-  if (found.kind !== "needIdol" || found.act.members.length === 0) return null;
-  const current = found.act.members.filter((m) => m.current);
-  return current.length > 0 ? current : found.act.members;
+  // The lookup below ignores symbols, which would make MAMAMOO+ MAMAMOO.
+  let act = index.acts.find((a) => a.kind === "GROUP" && a.name.toLowerCase() === name.toLowerCase());
+  if (!act) {
+    const found = resolveTarget(index, name, null);
+    if (found.kind === "match") return [found.target.member];
+    if (found.kind === "choose") return found.options.map((o) => o.member);
+    if (found.kind !== "needIdol") return null;
+    act = found.act;
+  }
+  if (act.members.length === 0) return null;
+  const current = act.members.filter((m) => m.current);
+  return current.length > 0 ? current : act.members;
 }
 
 // Where the values come from. Functions, so nothing is looked up for a token

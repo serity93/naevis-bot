@@ -78,6 +78,35 @@
   form.addEventListener("input", countIdols);
   countIdols();
 
+  // The same for how many names Name Scramble could draw from. A name there is
+  // [turn, has a picture, works in normal mode, works in hard, ...acts].
+  const scrambleForm = $("scramble-form");
+  const scramblePool = JSON.parse($("scramble-pool").dataset.pool);
+  function countNames() {
+    const { names, mode, pictures, rounds } = scrambleForm.elements;
+    const ticked = [...scrambleForm.querySelectorAll('[name="actIds"]:checked')].map((box) => box.value);
+    const acts = new Set(ticked.map((id) => scramblePool.acts.indexOf(id)));
+    const count = new Set(
+      scramblePool.names[names.value]
+        .filter(
+          ([, pictured, normal, hard, ...actsOf]) =>
+            (pictured || pictures.value === "optional") &&
+            (mode.value === "hard" ? hard : normal) &&
+            (acts.size === 0 || actsOf.some((act) => acts.has(act))),
+        )
+        .map(([turn]) => turn),
+    ).size;
+    const noun = names.value === "group" ? "group" : "idol";
+    $("scramble-pool").textContent =
+      count === 0
+        ? `No ${noun} fits these options.`
+        : `${count} ${noun}${count === 1 ? "" : "s"} can come up with these options${
+            Number(rounds.value) > count ? `, so with ${rounds.value} rounds some will repeat` : ""
+          }.`;
+  }
+  scrambleForm.addEventListener("input", countNames);
+  countNames();
+
   async function poll() {
     try {
       const res = await fetch("/admin/games/status.json", { cache: "no-store" });

@@ -21,6 +21,14 @@ import {
 import { isMoving, standings, type Standing } from "../core/games/guessTheIdol/logic.js";
 import { loadPictures, picturesIdols, type Picture } from "../core/games/guessTheIdol/pool.js";
 import type { GuessRoundData } from "../core/games/guessTheIdol/store.js";
+import {
+  DEFAULT_NAME_SCRAMBLE_CONFIG,
+  NAME_SCRAMBLE_LIMITS,
+  nameScrambleConfigSchema,
+  type NameScrambleConfig,
+} from "../core/games/nameScramble/config.js";
+import { canScramble } from "../core/games/nameScramble/logic.js";
+import { allNames, loadScrambleData, type ScrambleData } from "../core/games/nameScramble/pool.js";
 import { roundsWithoutRepeats } from "../core/games/thisOrThat/logic.js";
 import {
   contestantText,
@@ -90,6 +98,12 @@ async function lastGuessTheIdol(): Promise<GuessTheIdolConfig> {
   const stored = await getSetting("games.guessTheIdol.lastConfig");
   const parsed = guessTheIdolConfigSchema.safeParse(stored);
   return parsed.success ? parsed.data : DEFAULT_GUESS_THE_IDOL_CONFIG;
+}
+
+async function lastNameScramble(): Promise<NameScrambleConfig> {
+  const stored = await getSetting("games.nameScramble.lastConfig");
+  const parsed = nameScrambleConfigSchema.safeParse(stored);
+  return parsed.success ? parsed.data : DEFAULT_NAME_SCRAMBLE_CONFIG;
 }
 
 function numberField(
@@ -317,6 +331,109 @@ function guessTheIdolForm(
     </form>`;
 }
 
+// What the page needs to count, as options change, how many names a game could
+// draw from: for each kind of name, every name as its turn, whether it
+// has a picture, whether it can be scrambled in normal mode and in hard (1 or
+// 0 each), and its acts. Turns and acts are numbers, not ids.
+function scrambleCountingPool(data: ScrambleData) {
+  const actNumbers = new Map(data.acts.map((act, i) => [act.id, i]));
+  const count = (kind: NameScrambleConfig["names"]) => {
+    const turns = new Map<string, number>();
+    return allNames(data, kind).map((name) => {
+      if (!turns.has(name.turn)) turns.set(name.turn, turns.size);
+      return [
+        turns.get(name.turn)!,
+        name.pictures.length > 0 ? 1 : 0,
+        canScramble(name.parts, "normal") ? 1 : 0,
+        canScramble(name.parts, "hard") ? 1 : 0,
+        ...name.actIds.map((id) => actNumbers.get(id)!),
+      ];
+    });
+  };
+  return {
+    acts: data.acts.map((act) => act.id),
+    names: { group: count("group"), idol: count("idol"), both: count("both") },
+  };
+}
+
+// Every act for the group filter, marking those with no picture to show.
+function scrambleActs(data: ScrambleData): ActChoice[] {
+  const pictured = new Set(
+    [...allNames(data, "group"), ...allNames(data, "both")]
+      .filter((name) => name.pictures.length > 0)
+      .flatMap((name) => name.actIds),
+  );
+  return data.acts
+    .map((act) => ({
+      id: act.id,
+      name: act.kind === "SOLO" ? `${act.name} (solo)` : act.name,
+      note: pictured.has(act.id) ? "" : "no picture",
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+function nameScrambleForm(config: NameScrambleConfig, data: ScrambleData, canStart: string | null): SafeHtml {
+  const option = (value: string, label: string, current: string) =>
+    html`<option value="${value}" ${current === value ? html`selected` : ""}>${label}</option>`;
+  return html`<p>
+      A name with its letters jumbled up. The first to type it right in chat wins the round and a point, and a
+      picture is revealed with the answer.
+    </p>
+    <ul class="hint">
+      <li>
+        <strong>Normal:</strong> the group and idol are scrambled separately, and spaces stay where they are.
+      </li>
+      <li><strong>Hard:</strong> all the letters are scrambled together, with no spaces.</li>
+      <li>Symbols and numbers are scrambled like letters, but symbols don't have to be typed.</li>
+    </ul>
+    <form method="post" action="${PAGE}/name-scramble/start" id="scramble-form">
+      <div class="row game-options">
+        <label>
+          Names
+          <select name="names">
+            ${option("both", "Group and idol", config.names)} ${option("group", "Group only", config.names)}
+            ${option("idol", "Idol only", config.names)}
+          </select>
+        </label>
+        <label>
+          Mode
+          <select name="mode">
+            ${option("normal", "Normal", config.mode)} ${option("hard", "Hard", config.mode)}
+          </select>
+        </label>
+        <label>
+          Pictures
+          <select name="pictures">
+            ${option("required", "Only names with a picture", config.pictures)}
+            ${option("optional", "Every name, picture or not", config.pictures)}
+          </select>
+        </label>
+        ${numberField("rounds", NAME_SCRAMBLE_LIMITS.rounds, "Rounds", config.rounds)}
+        ${numberField(
+          "roundSeconds",
+          NAME_SCRAMBLE_LIMITS.roundSeconds,
+          "Round time",
+          config.roundSeconds,
+          "seconds",
+        )}
+        ${numberField(
+          "pauseSeconds",
+          NAME_SCRAMBLE_LIMITS.pauseSeconds,
+          "Pause between rounds",
+          config.pauseSeconds,
+          "seconds",
+        )}
+      </div>
+      ${actFilter(
+        scrambleActs(data),
+        config.actIds,
+        "Tick none to use every act. Solo acts don't come up when it's the group only.",
+      )}
+      <p class="hint" id="scramble-pool" data-pool="${JSON.stringify(scrambleCountingPool(data))}"></p>
+      ${startButton("Start Name Scramble", canStart)}
+    </form>`;
+}
+
 // Filled in by /static/admin-games.js once a second while a game runs.
 function livePanel(): SafeHtml {
   return html`<section id="live" data-running="1">
@@ -433,7 +550,7 @@ function songSides(round: RecentRow["rounds"][number]): SongRoundData["sides"] {
   return (round.data as unknown as SongRoundData | null)?.sides ?? [];
 }
 
-// Who scored in a round of Guess the Idol. The game's first version kept one
+// Who scored in a round of Guess the Idol or Name Scramble. Guess the Idol's first version kept one
 // winner's points and time, with who they were only in their vote.
 function guessScores(round: RecentRow["rounds"][number]): GuessRoundData["scores"] {
   const data = round.data as unknown as GuessRoundData | { points: number; ms: number } | null;
@@ -442,8 +559,8 @@ function guessScores(round: RecentRow["rounds"][number]): GuessRoundData["scores
   return round.votes.map((v) => ({ userId: v.userId, points: data.points, ms: data.ms }));
 }
 
-// Who came top of a game of Guess the Idol.
-function guessTheIdolChampion(row: RecentRow): Standing | undefined {
+// Who came top of a game of Guess the Idol or Name Scramble.
+function championOf(row: RecentRow): Standing | undefined {
   const scores = row.rounds.flatMap(guessScores);
   return standings(scores.map(({ userId, points, ms }) => ({ key: userId, name: "", points, ms })))[0];
 }
@@ -451,7 +568,9 @@ function guessTheIdolChampion(row: RecentRow): Standing | undefined {
 async function recentGames(): Promise<RecentGame[]> {
   const rows = await recentRows();
   const champions = new Map(
-    rows.filter((r) => r.kind === "GUESS_THE_IDOL").map((r) => [r, guessTheIdolChampion(r)]),
+    rows
+      .filter((r) => r.kind === "GUESS_THE_IDOL" || r.kind === "NAME_SCRAMBLE")
+      .map((r) => [r, championOf(r)]),
   );
   const users = await prisma.user.findMany({
     where: { id: { in: [...champions.values()].flatMap((c) => (c ? [c.key] : [])) } },
@@ -465,6 +584,13 @@ async function recentGames(): Promise<RecentGame[]> {
   });
   const actNames = new Map(acts.map((a) => [a.id, a.name]));
 
+  const championText = (row: RecentRow) => {
+    const champion = champions.get(row);
+    if (!champion) return row.rounds.length > 0 ? "Nobody scored" : "";
+    const points = `${champion.points} point${champion.points === 1 ? "" : "s"}`;
+    return `Champion: ${names.get(champion.key) ?? "someone"} (${points})`;
+  };
+
   return rows.map((row) => {
     const shared = {
       startedAt: row.startedAt,
@@ -476,16 +602,25 @@ async function recentGames(): Promise<RecentGame[]> {
       const modes = [config?.scoring === "everyone" && "everyone", config?.requireAct && "hard"].filter(
         Boolean,
       );
-      const champion = champions.get(row);
       return {
         ...shared,
         title: `Guess the Idol${modes.length > 0 ? ` (${modes.join(", ")})` : ""}`,
         planned: config?.rounds ?? row.rounds.length,
-        result: champion
-          ? `Champion: ${names.get(champion.key) ?? "someone"} (${champion.points} point${champion.points === 1 ? "" : "s"})`
-          : row.rounds.length > 0
-            ? "Nobody scored"
-            : "",
+        result: championText(row),
+      };
+    }
+    if (row.kind === "NAME_SCRAMBLE") {
+      const config = nameScrambleConfigSchema.safeParse(row.config).data;
+      const modes = [
+        config?.names === "group" && "groups",
+        config?.names === "idol" && "idols",
+        config?.mode === "hard" && "hard",
+      ].filter(Boolean);
+      return {
+        ...shared,
+        title: `Name Scramble${modes.length > 0 ? ` (${modes.join(", ")})` : ""}`,
+        planned: config?.rounds ?? row.rounds.length,
+        result: championText(row),
       };
     }
     const config = thisOrThatConfigSchema.safeParse(row.config).data;
@@ -572,6 +707,25 @@ function readGuessTheIdol(body: Record<string, unknown>) {
   });
 }
 
+function readNameScramble(body: Record<string, unknown>) {
+  return nameScrambleConfigSchema.safeParse({
+    names: body.names,
+    mode: body.mode,
+    pictures: body.pictures,
+    rounds: Number(body.rounds),
+    roundSeconds: Number(body.roundSeconds),
+    pauseSeconds: Number(body.pauseSeconds),
+    actIds: readActIds(body.actIds),
+  });
+}
+
+function badGuessingOptions(limits: typeof GUESS_THE_IDOL_LIMITS | typeof NAME_SCRAMBLE_LIMITS): string {
+  const { rounds, roundSeconds, pauseSeconds } = limits;
+  return back({
+    err: `Check the options: ${rounds.min}–${rounds.max} rounds, ${roundSeconds.min}–${roundSeconds.max} seconds a round, ${pauseSeconds.min}–${pauseSeconds.max} seconds between rounds.`,
+  });
+}
+
 // Starts a game and says on the Games page how that went.
 async function startGame(title: string, start: () => Promise<StartResult>): Promise<string> {
   try {
@@ -592,15 +746,18 @@ async function startGame(title: string, start: () => Promise<StartResult>): Prom
 export function registerAdminGameRoutes(app: FastifyInstance): void {
   app.get<{ Querystring: Flash }>(PAGE, { preHandler: requireAdmin }, async (request, reply) => {
     const running = games.isRunning(STREAM_VENUE);
-    const [config, pool, songsConfig, songActs, guessConfig, pictures, recent] = await Promise.all([
-      lastThisOrThat(),
-      loadContestants(),
-      lastSongs(),
-      loadSongActs(),
-      lastGuessTheIdol(),
-      loadPictures(),
-      recentGames(),
-    ]);
+    const [config, pool, songsConfig, songActs, guessConfig, pictures, scrambleConfig, scrambleData, recent] =
+      await Promise.all([
+        lastThisOrThat(),
+        loadContestants(),
+        lastSongs(),
+        loadSongActs(),
+        lastGuessTheIdol(),
+        loadPictures(),
+        lastNameScramble(),
+        loadScrambleData(),
+        recentGames(),
+      ]);
     const blocker = running
       ? "A game is running."
       : !games.hasAnnouncer(STREAM_VENUE)
@@ -610,6 +767,7 @@ export function registerAdminGameRoutes(app: FastifyInstance): void {
       blocker ?? (distinctIdols(pool) < 2 ? "Needs at least two idols with an image or clip." : null);
     const songsBlocker = blocker ?? (songActs.length === 0 ? "Needs an act with a Deezer artist ID." : null);
     const guessBlocker = blocker ?? (pictures.length === 0 ? "Needs an idol with an image or clip." : null);
+    const scrambleBlocker = blocker ?? (scrambleData.acts.length === 0 ? "Needs an act to name." : null);
 
     const body = html`${running ? livePanel() : ""}
       <section>
@@ -623,6 +781,10 @@ export function registerAdminGameRoutes(app: FastifyInstance): void {
       <section>
         <h2>Guess the Idol</h2>
         ${guessTheIdolForm(guessConfig, pictures, guessBlocker)}
+      </section>
+      <section>
+        <h2>Name Scramble</h2>
+        ${nameScrambleForm(scrambleConfig, scrambleData, scrambleBlocker)}
       </section>
       <section>
         <h2>Coming soon</h2>
@@ -681,16 +843,21 @@ export function registerAdminGameRoutes(app: FastifyInstance): void {
     { preHandler: requireAdmin },
     async (request, reply) => {
       const parsed = readGuessTheIdol(request.body ?? {});
-      if (!parsed.success) {
-        const { rounds, roundSeconds, pauseSeconds } = GUESS_THE_IDOL_LIMITS;
-        return reply.redirect(
-          back({
-            err: `Check the options: ${rounds.min}–${rounds.max} rounds, ${roundSeconds.min}–${roundSeconds.max} seconds a round, ${pauseSeconds.min}–${pauseSeconds.max} seconds between rounds.`,
-          }),
-        );
-      }
+      if (!parsed.success) return reply.redirect(badGuessingOptions(GUESS_THE_IDOL_LIMITS));
       return reply.redirect(
         await startGame("Guess the Idol", () => games.startGuessTheIdol(parsed.data, request.admin!.login)),
+      );
+    },
+  );
+
+  app.post<{ Body: Record<string, unknown> }>(
+    `${PAGE}/name-scramble/start`,
+    { preHandler: requireAdmin },
+    async (request, reply) => {
+      const parsed = readNameScramble(request.body ?? {});
+      if (!parsed.success) return reply.redirect(badGuessingOptions(NAME_SCRAMBLE_LIMITS));
+      return reply.redirect(
+        await startGame("Name Scramble", () => games.startNameScramble(parsed.data, request.admin!.login)),
       );
     },
   );

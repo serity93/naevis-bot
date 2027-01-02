@@ -5,6 +5,9 @@ import { setSetting } from "../settings/settingsService.js";
 import type { GuessTheIdolConfig } from "./guessTheIdol/config.js";
 import { loadPictures } from "./guessTheIdol/pool.js";
 import { GuessTheIdolSession } from "./guessTheIdol/session.js";
+import type { NameScrambleConfig } from "./nameScramble/config.js";
+import { allNames, loadScrambleData, namesToPlay } from "./nameScramble/pool.js";
+import { NameScrambleSession } from "./nameScramble/session.js";
 import { abortInterruptedGames, createGameRecord, finishGameRecord } from "./records.js";
 import { sleep } from "./timing.js";
 import type { SongsConfig, ThisOrThatConfig } from "./thisOrThat/config.js";
@@ -126,6 +129,20 @@ class GameManager {
         kind: "GUESS_THE_IDOL",
         config,
         create: (deps) => new GuessTheIdolSession({ ...deps, config, pictures }),
+      };
+    });
+  }
+
+  startNameScramble(config: NameScrambleConfig, startedByLogin: string): Promise<StartResult> {
+    return this.start(startedByLogin, async () => {
+      const everyName = allNames(await loadScrambleData(), config.names);
+      const names = namesToPlay(everyName, config);
+      if (names.length === 0) return "No name fits those options.";
+      await setSetting("games.nameScramble.lastConfig", config);
+      return {
+        kind: "NAME_SCRAMBLE",
+        config,
+        create: (deps) => new NameScrambleSession({ ...deps, config, names, everyName }),
       };
     });
   }

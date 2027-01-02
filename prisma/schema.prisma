@@ -538,8 +538,8 @@ model MediaSubmission {
 }
 
 // ---------------------------------------------------------------------------
-// Chat games run from the admin portal: This or That, with idols or songs, and
-// Guess the Idol. One row per game played, one per round, and the votes cast.
+// Chat games run from the admin portal: This or That, with idols or songs,
+// Guess the Idol and Name Scramble. One row per game played, one per round, and the votes cast.
 // What's common to every game is in columns; what one game needs on top goes
 // in a table of its own (GameRoundIdol) or, for small extras, in data.
 //
@@ -552,6 +552,7 @@ enum GameKind {
   THIS_OR_THAT_IDOL
   THIS_OR_THAT_SONG
   GUESS_THE_IDOL
+  NAME_SCRAMBLE
 }
 
 enum GameStatus {
@@ -633,7 +634,7 @@ model GameVote {
   round     GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  choice    String // "1" or "2" in This or That; the guess that scored in Guess the Idol
+  choice    String // "1" or "2" in This or That; the guess that scored in the others
   createdAt DateTime
 
   @@unique([roundId, userId])
